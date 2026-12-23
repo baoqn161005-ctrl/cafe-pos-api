@@ -1,0 +1,104 @@
+package com.cafepos.demo.service;
+
+import java.util.List;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import com.cafepos.demo.dto.CreateDrinkRequest;
+import com.cafepos.demo.dto.DrinkResponse;
+import com.cafepos.demo.dto.UpdateDrinkRequest;
+import com.cafepos.demo.entity.Category;
+import com.cafepos.demo.entity.Drink;
+import com.cafepos.demo.repository.CategoryRepository;
+import com.cafepos.demo.repository.DrinkRepository;
+
+
+@Service
+public class DrinkService {
+
+    private final DrinkRepository drinkRepository;
+    private final CategoryRepository categoryRepository;
+
+    public DrinkService(DrinkRepository drinkRepository, CategoryRepository categoryRepository) {
+        this.drinkRepository = drinkRepository;
+        this.categoryRepository = categoryRepository;
+    }
+
+    @Transactional
+    public DrinkResponse create(CreateDrinkRequest req) {
+        Category category = findCategoryOrThrow(req.categoryId());
+        String name = req.name().trim();
+
+        if (drinkRepository.existsByCategoryIdAndNameIgnoreCase(category.getId(), name)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Món '" + name + "' đã tồn tại trong nhóm '" + category.getName() + "'");
+        }
+
+        Drink saved = drinkRepository.save(new Drink(category, name, req.price(), true));
+        return DrinkResponse.from(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public List<DrinkResponse> getAll(Long categoryId, boolean activeOnly) {
+        List<Drink> drinks;
+        if (categoryId != null && activeOnly) {
+            drinks = drinkRepository.findByCategoryIdAndActiveTrueWithCategory(categoryId);
+        } else if (categoryId != null) {
+            drinks = drinkRepository.findByCategoryIdWithCategory(categoryId);
+        } else if (activeOnly) {
+            drinks = drinkRepository.findActiveWithCategory();
+        } else {
+            drinks = drinkRepository.findAllWithCategory();
+        }
+        return drinks.stream().map(DrinkResponse::from).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public DrinkResponse getById(Long id) {
+        Drink drink = drinkRepository.findByIdWithCategory(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy món nước id: " + id));
+        return DrinkResponse.from(drink);
+    }
+
+    @Transactional
+    public DrinkResponse update(Long id, UpdateDrinkRequest req) {
+        Drink drink = drinkRepository.findByIdWithCategory(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy món nước id: " + id));
+
+        Category targetCategory = drink.getCategory();
+        if (req.categoryId() != null && !req.categoryId().equals(targetCategory.getId())) {
+            targetCategory = findCategoryOrThrow(req.categoryId());
+        }
+
+        String targetName = (req.name() != null && !req.name().isBlank())
+            ? req.name().trim()
+            : drink.getName();
+
+        boolean categoryChanged = !targetCategory.getId().equals(drink.getCategory().getId());
+        boolean nameChanged = !targetName.equalsIgnoreCase(drink.getName());
+        if ((categoryChanged || nameChanged)
+                && drinkRepository.existsByCategoryIdAndNameIgnoreCaseAndIdNot(targetCategory.getId(), targetName, id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Món '" + targetName + "' đã tồn tại trong nhóm '" + targetCategory.getName() + "'");
+        }
+
+        drink.setCategory(targetCategory);
+        drink.setName(targetName);
+        if (req.price() != null) {
+            drink.setPrice(req.price());
+        }
+        if (req.active() != null) {
+            drink.setActive(req.active()); // Truyền false để tạm ẩn món hết hàng
+        }
+
+        return DrinkResponse.from(drinkRepository.save(drink));
+    }
+
+    private Category findCategoryOrThrow(Long categoryId) {
+        return categoryRepository.findById(categoryId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy nhóm món id: " + categoryId));
+    }
+}
