@@ -1,0 +1,15 @@
+{
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Spring Boot-DemoApplication<com.cafepos-demo>",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "mainClass": "com.cafepos.demo.DemoApplication",
+            "projectName": "com.cafepos-demo",
+            "args": "",
+            "envFile": "${workspaceFolder}/.env",
+            "vmArgs": "-Duser.timezone=Asia/Ho_Chi_Minh"
+        }
+    ]
+}

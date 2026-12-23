@@ -1,0 +1,10 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: cafe-pos-postgres
+    environment:
+      POSTGRES_DB: cafe_pos_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: devpassword
+    ports:
+      - "5432:5432"
