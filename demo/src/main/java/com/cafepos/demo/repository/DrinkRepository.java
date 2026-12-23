@@ -1,5 +1,6 @@
 package com.cafepos.demo.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -8,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.cafepos.demo.entity.Drink;
+
 
 public interface DrinkRepository extends JpaRepository<Drink, Long> {
 
@@ -26,6 +28,10 @@ public interface DrinkRepository extends JpaRepository<Drink, Long> {
 
     @Query("SELECT d FROM Drink d JOIN FETCH d.category WHERE d.id = :id")
     Optional<Drink> findByIdWithCategory(@Param("id") Long id);
+
+    // Import thêm: java.util.Collection;
+    @Query("SELECT d FROM Drink d JOIN FETCH d.category WHERE d.id IN :ids")
+    List<Drink> findAllByIdInWithCategory(@Param("ids") Collection<Long> ids);
 
     boolean existsByCategoryIdAndNameIgnoreCase(Long categoryId, String name);
     boolean existsByCategoryIdAndNameIgnoreCaseAndIdNot(Long categoryId, String name, Long id);
