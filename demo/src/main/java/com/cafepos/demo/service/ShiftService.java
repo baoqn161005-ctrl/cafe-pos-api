@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.cafepos.demo.dto.CloseShiftRequest;
 import com.cafepos.demo.dto.DrinkSalesSummary;
+import com.cafepos.demo.dto.MultiDaySummaryResponse;
 import com.cafepos.demo.dto.OpenShiftRequest;
 import com.cafepos.demo.dto.ShiftReportResponse;
 import com.cafepos.demo.dto.ShiftResponse;
@@ -54,14 +55,13 @@ public class ShiftService {
     }
 
     @Transactional
-    public ShiftResponse openShift(OpenShiftRequest req) {
-        User user = userRepository.findById(req.userId())
-            .orElseThrow(() -> new NotFoundException("Không tìm thấy người dùng id: " + req.userId()));
+    public ShiftResponse openShift(Long userId, OpenShiftRequest req) {
+        User user = userRepository.findById(userId)
+            .orElseThrow(() -> new NotFoundException("Không tìm thấy người dùng id: " + userId));
         if (!user.isActive()) {
             throw new ForbiddenException("Tài khoản đã bị vô hiệu hóa");
         }
 
-        // Chỉ cho phép 1 ca mở tại một thời điểm (đóng ca cũ mới vào ca mới)
         shiftRepository.findFirstByStatusWithUser(ShiftStatus.OPEN).ifPresent(open -> {
             throw new ConflictException(
                 "Đang có ca " + open.getShiftType() + " ngày " + open.getShiftDate()
@@ -106,11 +106,12 @@ public class ShiftService {
     }
 
     @Transactional
-    public ShiftReportResponse closeShift(Long shiftId, CloseShiftRequest req) {
-        User user = userRepository.findById(req.userId())
-            .orElseThrow(() -> new NotFoundException("Không tìm thấy người dùng id: " + req.userId()));
+    public ShiftReportResponse closeShift(Long shiftId, Long userId, CloseShiftRequest req) {
+        User user = userRepository.findById(userId)
+            .orElseThrow(() -> new NotFoundException("Không tìm thấy người dùng id: " + userId));
 
-        Shift shift = shiftRepository.findByIdWithUser(shiftId)
+        // Khóa dòng ca trước khi đọc và tính tổng để không bị chen đơn đúng lúc đóng ca
+        Shift shift = shiftRepository.findByIdForUpdate(shiftId)
             .orElseThrow(() -> new NotFoundException("Không tìm thấy ca làm id: " + shiftId));
 
         if (user.getRole() != Role.ADMIN && !shift.getUser().getId().equals(user.getId())) {
@@ -134,8 +135,39 @@ public class ShiftService {
             shift.setNote(note);
         }
 
-        Shift saved = shiftRepository.save(shift);
-        return buildReport(saved);
+        return buildReport(shiftRepository.save(shift));
+    }
+
+    @Transactional(readOnly = true)
+    public MultiDaySummaryResponse getMultiDaySummary(LocalDate fromDate, LocalDate toDate) {
+        if (fromDate.isAfter(toDate)) {
+            throw new BadRequestException("Ngày bắt đầu không được sau ngày kết thúc");
+        }
+
+        List<Shift> closedShifts = shiftRepository.findClosedInDateRange(ShiftStatus.CLOSED, fromDate, toDate);
+        int totalOrders = 0;
+        int cancelledOrders = 0;
+        BigDecimal cash = BigDecimal.ZERO;
+        BigDecimal transfer = BigDecimal.ZERO;
+
+        for (Shift s : closedShifts) {
+            totalOrders += s.getTotalOrders();
+            cancelledOrders += s.getCancelledOrders();
+            cash = cash.add(s.getCashRevenue());
+            transfer = transfer.add(s.getTransferRevenue());
+        }
+
+        return new MultiDaySummaryResponse(
+            fromDate,
+            toDate,
+            closedShifts.size(),
+            totalOrders,
+            cancelledOrders,
+            cash,
+            transfer,
+            cash.add(transfer),
+            closedShifts.stream().map(ShiftResponse::from).toList()
+        );
     }
 
     @Transactional(readOnly = true)

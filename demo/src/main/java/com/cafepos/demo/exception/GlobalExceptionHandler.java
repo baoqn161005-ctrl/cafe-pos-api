@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -63,6 +64,21 @@ public class GlobalExceptionHandler {
             HttpStatus.BAD_REQUEST,
             "INVALID_PARAMETER",
             "Tham số '" + ex.getName() + "' sai định dạng",
+            Map.of()
+        );
+    }
+
+    @ExceptionHandler(UnauthorizedException.class)
+    public ResponseEntity<ApiErrorResponse> handleUnauthorized(UnauthorizedException ex) {
+        return build(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", ex.getMessage(), Map.of());
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiErrorResponse> handleDataIntegrity(DataIntegrityViolationException ex) {
+        return build(
+            HttpStatus.CONFLICT,
+            "DATA_CONFLICT",
+            "Dữ liệu bị trùng hoặc vi phạm ràng buộc hệ thống (kiểm tra lại mã hóa đơn, Idempotency-Key hoặc ca làm)",
             Map.of()
         );
     }

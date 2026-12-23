@@ -36,4 +36,18 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
         WHERE o.id = :id
     """)
     Optional<Order> findByIdWithDetails(@Param("id") Long id);
+
+    @Query("SELECT o.shift.id FROM Order o WHERE o.id = :orderId")
+    Optional<Long> findShiftIdByOrderId(@Param("orderId") Long orderId);
+
+    @Query("""
+        SELECT o FROM Order o
+        JOIN FETCH o.shift s
+        JOIN FETCH s.user
+        JOIN FETCH o.createdBy
+        LEFT JOIN FETCH o.items oi
+        LEFT JOIN FETCH oi.drink
+        WHERE o.idempotencyKey = :key
+    """)
+    Optional<Order> findByIdempotencyKeyWithDetails(@Param("key") String key);
 }

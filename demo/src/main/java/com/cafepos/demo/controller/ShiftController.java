@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.cafepos.demo.dto.CloseShiftRequest;
+import com.cafepos.demo.dto.MultiDaySummaryResponse;
 import com.cafepos.demo.dto.OpenShiftRequest;
 import com.cafepos.demo.dto.ShiftReportResponse;
 import com.cafepos.demo.dto.ShiftResponse;
@@ -23,6 +24,9 @@ import com.cafepos.demo.entity.ShiftType;
 import com.cafepos.demo.service.ShiftService;
 
 import jakarta.validation.Valid;
+
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 
 @RestController
 @RequestMapping("/api/shifts")
@@ -36,8 +40,11 @@ public class ShiftController {
 
     @PostMapping("/open")
     @ResponseStatus(HttpStatus.CREATED)
-    public ShiftResponse openShift(@Valid @RequestBody OpenShiftRequest request) {
-        return shiftService.openShift(request);
+    public ShiftResponse openShift(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody(required = false) OpenShiftRequest request) {
+        OpenShiftRequest req = request != null ? request : new OpenShiftRequest(null, null);
+        return shiftService.openShift(currentUserId(jwt), req);
     }
 
     @GetMapping("/current")
@@ -48,8 +55,10 @@ public class ShiftController {
     @PostMapping("/{id}/close")
     public ShiftReportResponse closeShift(
             @PathVariable Long id,
-            @Valid @RequestBody CloseShiftRequest request) {
-        return shiftService.closeShift(id, request);
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody(required = false) CloseShiftRequest request) {
+        CloseShiftRequest req = request != null ? request : new CloseShiftRequest(null);
+        return shiftService.closeShift(id, currentUserId(jwt), req);
     }
 
     @GetMapping
@@ -59,8 +68,19 @@ public class ShiftController {
         return shiftService.getHistory(date, shiftType);
     }
 
+    @GetMapping("/summary")
+    public MultiDaySummaryResponse getSummary(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return shiftService.getMultiDaySummary(from, to);
+    }
+
     @GetMapping("/{id}/report")
     public ShiftReportResponse getReport(@PathVariable Long id) {
         return shiftService.getReport(id);
+    }
+
+    private Long currentUserId(Jwt jwt) {
+        return Long.parseLong(jwt.getSubject());
     }
 }

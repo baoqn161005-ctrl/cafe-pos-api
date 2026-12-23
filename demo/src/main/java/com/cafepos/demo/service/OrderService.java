@@ -9,6 +9,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -28,6 +29,7 @@ import com.cafepos.demo.entity.Role;
 import com.cafepos.demo.entity.Shift;
 import com.cafepos.demo.entity.ShiftStatus;
 import com.cafepos.demo.entity.User;
+import com.cafepos.demo.exception.BadRequestException;
 import com.cafepos.demo.exception.ConflictException;
 import com.cafepos.demo.exception.ForbiddenException;
 import com.cafepos.demo.exception.NotFoundException;
@@ -35,6 +37,9 @@ import com.cafepos.demo.repository.DrinkRepository;
 import com.cafepos.demo.repository.OrderRepository;
 import com.cafepos.demo.repository.ShiftRepository;
 import com.cafepos.demo.repository.UserRepository;
+
+
+
 
 @Service
 public class OrderService {
@@ -59,15 +64,44 @@ public class OrderService {
     }
 
     @Transactional
-    public OrderResponse createOrder(CreateOrderRequest req) {
-        User user = userRepository.findById(req.userId())
-            .orElseThrow(() -> new NotFoundException("Không tìm thấy người dùng id: " + req.userId()));
+    public OrderResponse createOrder(Long userId, CreateOrderRequest req, String idempotencyKey) {
+        User user = userRepository.findById(userId)
+            .orElseThrow(() -> new NotFoundException("Không tìm thấy người dùng id: " + userId));
         if (!user.isActive()) {
             throw new ForbiddenException("Tài khoản đã bị vô hiệu hóa");
         }
 
-        Shift openShift = shiftRepository.findFirstByStatusWithUser(ShiftStatus.OPEN)
+        String normalizedKey = trimToNull(idempotencyKey);
+        if (normalizedKey != null && normalizedKey.length() > 64) {
+            throw new BadRequestException("Idempotency-Key tối đa 64 ký tự");
+        }
+
+        // Lần 1: chặn request gửi lại muộn (kể cả khi ca đó đã đóng)
+        if (normalizedKey != null) {
+            Optional<OrderResponse> existing = findExistingByIdempotencyKey(normalizedKey, user);
+            if (existing.isPresent()) {
+                return existing.get();
+            }
+        }
+
+        Long openShiftId = shiftRepository.findIdsByStatus(ShiftStatus.OPEN).stream()
+            .findFirst()
             .orElseThrow(() -> new ConflictException("Hiện chưa có ca nào đang mở. Vui lòng mở ca trước khi bán hàng"));
+
+        Shift openShift = shiftRepository.findByIdForUpdate(openShiftId)
+            .orElseThrow(() -> new ConflictException("Hiện chưa có ca nào đang mở"));
+
+        if (openShift.getStatus() != ShiftStatus.OPEN) {
+            throw new ConflictException("Ca làm việc vừa được đóng, không thể tạo thêm hóa đơn");
+        }
+
+        // Lần 2: chặn trường hợp 2 request trùng key đến cùng tích tắc (request sau vừa chờ xong khóa)
+        if (normalizedKey != null) {
+            Optional<OrderResponse> existing = findExistingByIdempotencyKey(normalizedKey, user);
+            if (existing.isPresent()) {
+                return existing.get();
+            }
+        }
 
         if (user.getRole() != Role.ADMIN && !openShift.getUser().getId().equals(user.getId())) {
             throw new ForbiddenException(
@@ -78,7 +112,6 @@ public class OrderService {
         Set<Long> drinkIds = req.items().stream()
             .map(OrderItemRequest::drinkId)
             .collect(Collectors.toSet());
-
         Map<Long, Drink> drinkMap = drinkRepository.findAllByIdInWithCategory(drinkIds).stream()
             .collect(Collectors.toMap(Drink::getId, Function.identity()));
 
@@ -87,11 +120,11 @@ public class OrderService {
         order.setShift(openShift);
         order.setCreatedBy(user);
         order.setPaymentMethod(req.paymentMethod());
-        order.setStatus(OrderStatus.PAID); // Bấm thanh toán là lưu thẳng Đã thanh toán
+        order.setStatus(OrderStatus.PAID);
+        order.setIdempotencyKey(normalizedKey);
         order.setNote(trimToNull(req.note()));
 
         BigDecimal totalAmount = BigDecimal.ZERO;
-
         for (OrderItemRequest itemReq : req.items()) {
             Drink drink = drinkMap.get(itemReq.drinkId());
             if (drink == null) {
@@ -109,8 +142,8 @@ public class OrderService {
 
             OrderItem item = new OrderItem();
             item.setDrink(drink);
-            item.setDrinkNameSnapshot(drink.getName());   // Chốt cứng tên món lúc bán
-            item.setUnitPriceSnapshot(unitPrice);         // Chốt cứng giá món lúc bán
+            item.setDrinkNameSnapshot(drink.getName());
+            item.setUnitPriceSnapshot(unitPrice);
             item.setQuantity(itemReq.quantity());
             item.setLineTotal(lineTotal);
             item.setNote(trimToNull(itemReq.note()));
@@ -151,13 +184,21 @@ public class OrderService {
         User user = userRepository.findById(userId)
             .orElseThrow(() -> new NotFoundException("Không tìm thấy người dùng id: " + userId));
 
+        Long shiftId = orderRepository.findShiftIdByOrderId(orderId)
+            .orElseThrow(() -> new NotFoundException("Không tìm thấy hóa đơn id: " + orderId));
+
+        // Khóa dòng ca trước khi đọc chi tiết đơn để chặn chen ngang lúc đóng ca
+        Shift lockedShift = shiftRepository.findByIdForUpdate(shiftId)
+            .orElseThrow(() -> new NotFoundException("Không tìm thấy ca làm của hóa đơn"));
+
+        if (lockedShift.getStatus() == ShiftStatus.CLOSED) {
+            throw new ConflictException("Ca làm việc đã đóng, không thể hủy hóa đơn thuộc ca này");
+        }
+
         Order order = orderRepository.findByIdWithDetails(orderId)
             .orElseThrow(() -> new NotFoundException("Không tìm thấy hóa đơn id: " + orderId));
 
-        if (order.getShift().getStatus() == ShiftStatus.CLOSED) {
-            throw new ConflictException("Ca làm việc đã đóng, không thể hủy hóa đơn thuộc ca này");
-        }
-        if (user.getRole() != Role.ADMIN && !order.getShift().getUser().getId().equals(user.getId())) {
+        if (user.getRole() != Role.ADMIN && !lockedShift.getUser().getId().equals(user.getId())) {
             throw new ForbiddenException("Bạn không có quyền hủy hóa đơn của ca khác");
         }
         if (order.getStatus() == OrderStatus.CANCELLED) {
@@ -167,6 +208,15 @@ public class OrderService {
         order.setStatus(OrderStatus.CANCELLED);
         order.setCancelledAt(Instant.now());
         return OrderResponse.from(orderRepository.save(order));
+    }
+
+    private Optional<OrderResponse> findExistingByIdempotencyKey(String key, User user) {
+        return orderRepository.findByIdempotencyKeyWithDetails(key).map(existing -> {
+            if (user.getRole() != Role.ADMIN && !existing.getCreatedBy().getId().equals(user.getId())) {
+                throw new ConflictException("Idempotency-Key đã được sử dụng bởi tài khoản khác");
+            }
+            return OrderResponse.from(existing);
+        });
     }
 
     private String generateOrderCode() {

@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -19,6 +20,9 @@ import com.cafepos.demo.dto.OrderResponse;
 import com.cafepos.demo.service.OrderService;
 
 import jakarta.validation.Valid;
+
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 
 @RestController
 @RequestMapping("/api/orders")
@@ -32,8 +36,11 @@ public class OrderController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public OrderResponse create(@Valid @RequestBody CreateOrderRequest request) {
-        return orderService.createOrder(request);
+    public OrderResponse create(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody CreateOrderRequest request) {
+        return orderService.createOrder(currentUserId(jwt), request, idempotencyKey);
     }
 
     @GetMapping
@@ -49,7 +56,11 @@ public class OrderController {
     @PatchMapping("/{id}/cancel")
     public OrderResponse cancel(
             @PathVariable Long id,
-            @RequestParam Long userId) {
-        return orderService.cancelOrder(id, userId);
+            @AuthenticationPrincipal Jwt jwt) {
+        return orderService.cancelOrder(id, currentUserId(jwt));
+    }
+
+    private Long currentUserId(Jwt jwt) {
+        return Long.parseLong(jwt.getSubject());
     }
 }

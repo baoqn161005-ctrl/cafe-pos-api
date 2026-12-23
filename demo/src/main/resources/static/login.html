@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Đăng nhập | Cafe POS</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="login-wrap">
+    <div class="card login-card">
+      <h2 style="margin:0 0 6px">Cafe POS — 3 Ca</h2>
+      <p style="margin:0 0 16px;color:#6b7280;font-size:14px">Đăng nhập tài khoản ca hoặc quản lý</p>
+      <div id="err" class="alert hidden"></div>
+      <form id="loginForm">
+        <div class="field">
+          <label for="username">Tên đăng nhập</label>
+          <input id="username" type="text" required autocomplete="username" placeholder="ví dụ: ca_sang">
+        </div>
+        <div class="field">
+          <label for="password">Mật khẩu</label>
+          <input id="password" type="password" required autocomplete="current-password">
+        </div>
+        <button id="submitBtn" type="submit" class="btn btn-primary btn-block">Đăng nhập</button>
+      </form>
+      <div class="demo-box">
+        <div><strong>Tài khoản mẫu:</strong></div>
+        <div>Ca sáng: <code>ca_sang</code> / <code>Sang123!</code></div>
+        <div>Ca trưa: <code>ca_trua</code> / <code>Trua123!</code></div>
+        <div>Ca tối: <code>ca_toi</code> / <code>Toi123!</code></div>
+        <div>Quản lý: <code>admin</code> / <code>Admin123!</code></div>
+      </div>
+    </div>
+  </div>
+  <script src="/js/api.js"></script>
+  <script>
+    if (getToken() && getUser()) window.location.href = '/pos.html';
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById('err');
+      const btn = document.getElementById('submitBtn');
+      errBox.classList.add('hidden');
+      btn.disabled = true;
+
+      try {
+        const auth = await apiFetch('/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({
+            username: document.getElementById('username').value,
+            password: document.getElementById('password').value
+          })
+        });
+        saveSession(auth);
+        window.location.href = '/pos.html';
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

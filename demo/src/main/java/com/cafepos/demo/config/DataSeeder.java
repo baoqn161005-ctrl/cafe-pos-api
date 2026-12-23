@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import com.cafepos.demo.entity.Category;
@@ -15,31 +16,33 @@ import com.cafepos.demo.repository.CategoryRepository;
 import com.cafepos.demo.repository.DrinkRepository;
 import com.cafepos.demo.repository.UserRepository;
 
+
 @Component
 public class DataSeeder implements CommandLineRunner {
 
     private final UserRepository userRepository;
     private final CategoryRepository categoryRepository;
     private final DrinkRepository drinkRepository;
-
+    private final PasswordEncoder passwordEncoder;
     public DataSeeder(
             UserRepository userRepository,
             CategoryRepository categoryRepository,
-            DrinkRepository drinkRepository) {
+            DrinkRepository drinkRepository,
+            PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.categoryRepository = categoryRepository;
         this.drinkRepository = drinkRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
     public void run(String... args) {
         if (userRepository.count() == 0) {
             userRepository.saveAll(List.of(
-                // Mật khẩu tạm dạng giả lập; Chặng 4 sẽ đổi sang mã hóa BCrypt
-                new User("admin", "Quản lý Quán", "TEMP_HASH_ADMIN", Role.ADMIN, null),
-                new User("ca_sang", "Nhân viên Ca Sáng", "TEMP_HASH_SANG", Role.STAFF, ShiftType.MORNING),
-                new User("ca_trua", "Nhân viên Ca Trưa", "TEMP_HASH_TRUA", Role.STAFF, ShiftType.AFTERNOON),
-                new User("ca_toi", "Nhân viên Ca Tối", "TEMP_HASH_TOI", Role.STAFF, ShiftType.EVENING)
+                new User("admin", "Quản lý Quán", passwordEncoder.encode("Admin123!"), Role.ADMIN, null),
+                new User("ca_sang", "Nhân viên Ca Sáng", passwordEncoder.encode("Sang123!"), Role.STAFF, ShiftType.MORNING),
+                new User("ca_trua", "Nhân viên Ca Trưa", passwordEncoder.encode("Trua123!"), Role.STAFF, ShiftType.AFTERNOON),
+                new User("ca_toi", "Nhân viên Ca Tối", passwordEncoder.encode("Toi123!"), Role.STAFF, ShiftType.EVENING)
             ));
         }
 
