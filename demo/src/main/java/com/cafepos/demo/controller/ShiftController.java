@@ -1,6 +1,7 @@
 package com.cafepos.demo.controller;
 
 // File: controller/ShiftController.java
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -43,7 +44,7 @@ public class ShiftController {
     public ShiftResponse openShift(
             @AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody(required = false) OpenShiftRequest request) {
-        OpenShiftRequest req = request != null ? request : new OpenShiftRequest(null, null);
+        OpenShiftRequest req = request != null ? request : new OpenShiftRequest(null, BigDecimal.ZERO, null);
         return shiftService.openShift(currentUserId(jwt), req);
     }
 
@@ -56,9 +57,8 @@ public class ShiftController {
     public ShiftReportResponse closeShift(
             @PathVariable Long id,
             @AuthenticationPrincipal Jwt jwt,
-            @Valid @RequestBody(required = false) CloseShiftRequest request) {
-        CloseShiftRequest req = request != null ? request : new CloseShiftRequest(null);
-        return shiftService.closeShift(id, currentUserId(jwt), req);
+            @Valid @RequestBody CloseShiftRequest request) {
+        return shiftService.closeShift(id, currentUserId(jwt), request);
     }
 
     @GetMapping

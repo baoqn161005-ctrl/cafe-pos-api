@@ -159,7 +159,9 @@ class OrderConcurrencyTest {
         assertEquals(0, new BigDecimal("50000").compareTo(first.totalAmount()));
         assertEquals(0, new BigDecimal("30000").compareTo(second.totalAmount()));
 
-        ShiftReportResponse report = shiftService.closeShift(testShiftId, testUserId, new CloseShiftRequest("End"));
+        ShiftReportResponse report = shiftService.closeShift(
+            testShiftId, testUserId, new CloseShiftRequest(new BigDecimal("50000"), "End"));
+        assertEquals(0, BigDecimal.ZERO.compareTo(report.shift().cashDiff()));
         assertEquals(0, new BigDecimal("80000").compareTo(report.shift().totalRevenue()));
         assertEquals(3L, report.totalCups());
         assertEquals(2, report.drinkSummaries().size());

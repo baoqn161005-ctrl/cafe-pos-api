@@ -4,7 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Bán hàng | Cafe POS</title>
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/receipt.css">
+  <link rel="stylesheet" href="/css/pos.css">
+  <link rel="stylesheet" href="/css/shift.css">
 </head>
 <body>
   <header class="topbar">
@@ -14,11 +18,6 @@
       <span id="shiftBadge" class="badge"></span>
     </div>
     <div class="topbar-right">
-      <select id="adminShiftSelect" class="hidden" style="width:auto;padding:6px 10px">
-        <option value="MORNING">Ca sáng</option>
-        <option value="AFTERNOON">Ca trưa</option>
-        <option value="EVENING">Ca tối</option>
-      </select>
       <button id="openShiftBtn" class="btn btn-primary btn-sm hidden">Mở ca</button>
       <button id="closeShiftBtn" class="btn btn-danger btn-sm hidden">Đóng ca & In phiếu</button>
       <a id="menuNavLink" href="/menu.html" class="btn btn-ghost btn-sm hidden">Quản lý menu</a>
@@ -117,6 +116,59 @@
     </div>
   </div>
 
+  <div id="openShiftModal" class="modal-backdrop hidden">
+    <div class="modal" style="max-width:400px">
+      <h3 style="margin:0 0 10px">Mở ca làm việc</h3>
+      <div id="modalAdminShiftWrap" class="field hidden">
+        <label for="modalShiftType">Chọn ca</label>
+        <select id="modalShiftType">
+          <option value="MORNING">Ca sáng</option>
+          <option value="AFTERNOON">Ca trưa</option>
+          <option value="EVENING">Ca tối</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="openingCashInput">Tiền lẻ đầu ca (VNĐ)</label>
+        <input id="openingCashInput" type="number" min="0" step="500" placeholder="Ví dụ: 200000 (để trống = 0đ)">
+      </div>
+      <div class="field">
+        <label for="openShiftNoteInput">Ghi chú (tùy chọn)</label>
+        <input id="openShiftNoteInput" type="text" maxlength="255" placeholder="Bàn giao két ca trước">
+      </div>
+      <div class="modal-actions">
+        <button id="cancelOpenShiftBtn" type="button" class="btn btn-outline">Hủy</button>
+        <button id="confirmOpenShiftBtn" type="button" class="btn btn-primary">Xác nhận mở ca</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="closeShiftModal" class="modal-backdrop hidden">
+    <div class="modal" style="max-width:420px">
+      <h3 style="margin:0 0 10px">Đóng ca & đối soát két tiền mặt</h3>
+      <div class="shift-summary-box">
+        <div class="row"><span>Tiền lẻ đầu ca:</span><strong id="closeOpeningCash">0đ</strong></div>
+        <div class="row"><span>Doanh thu tiền mặt:</span><strong id="closeCashRevenue">0đ</strong></div>
+        <div class="row expected-row"><span>Cần có trong két:</span><span id="closeExpectedCash" style="color:#0f766e">0đ</span></div>
+      </div>
+      <div class="field">
+        <label for="actualCashInput">Tiền mặt thực đếm được (VNĐ)</label>
+        <input id="actualCashInput" type="number" min="0" step="500" placeholder="Nhập đúng số tiền đếm trong két">
+      </div>
+      <div id="closeDiffRow" class="diff-row hidden">
+        <span id="closeDiffLabel">Chênh lệch</span>
+        <span id="closeDiffValue">0đ</span>
+      </div>
+      <div class="field">
+        <label for="closeShiftNoteInput">Ghi chú lệch / giao ca (tùy chọn)</label>
+        <input id="closeShiftNoteInput" type="text" maxlength="255" placeholder="Ghi chú nếu có">
+      </div>
+      <div class="modal-actions">
+        <button id="cancelCloseShiftBtn" type="button" class="btn btn-outline">Hủy</button>
+        <button id="confirmCloseShiftBtn" type="button" class="btn btn-danger">Chốt ca & In phiếu</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal preview receipt -->
   <div id="receiptModal" class="modal-backdrop hidden">
     <div class="modal">
@@ -132,12 +184,18 @@
   <!-- Hidden print target -->
   <div id="print-area"></div>
 
-  <script src="/js/api.js"></script>
+  <script src="/js/core/auth.js"></script>
+  <script src="/js/core/http.js"></script>
+  <script src="/js/core/format.js"></script>
+  <script src="/js/core/ui.js"></script>
+  <script src="/js/core/receipt.js"></script>
   <script src="/js/qrcode.min.js"></script>
-  <script src="/js/vietqr.js"></script>
+  <script src="/js/payment/vietqr-config.js"></script>
+  <script src="/js/payment/vietqr-payload.js"></script>
   <script src="/js/pos/state.js"></script>
   <script src="/js/pos/menu-cart.js"></script>
   <script src="/js/pos/payment.js"></script>
+  <script src="/js/pos/shift.js"></script>
   <script src="/js/pos/main.js"></script>
 </body>
 </html>

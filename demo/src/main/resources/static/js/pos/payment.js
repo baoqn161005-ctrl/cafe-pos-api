@@ -1,10 +1,3 @@
-function openPrintModal(html, showLogout = false) {
-  document.getElementById('receiptPreview').innerHTML = html;
-  document.getElementById('print-area').innerHTML = html;
-  document.getElementById('logoutAfterCloseBtn').classList.toggle('hidden', !showLogout);
-  document.getElementById('receiptModal').classList.remove('hidden');
-}
-
 function setPayment(method) {
   paymentMethod = method;
   document.getElementById('payCash').className = 'btn btn-sm ' + (method === 'CASH' ? 'btn-primary' : 'btn-outline');
