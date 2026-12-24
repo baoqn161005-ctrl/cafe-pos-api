@@ -189,3 +189,74 @@ th { background: #f9fafb; font-weight: 600; color: var(--muted); }
   body > *:not(#print-area) { display: none !important; }
   #print-area { display: block !important; width: 72mm; margin: 0 auto; }
 }
+
+/* === Mức 1: UX/UI & VietQR === */
+.search-bar { margin-bottom: 12px; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.note-chip {
+  border: 1px solid var(--border);
+  background: #f9fafb;
+  color: var(--text);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.note-chip.active { background: #ccfbf1; border-color: var(--primary); color: #115e59; font-weight: 600; }
+
+.cash-box {
+  background: #f9fafb;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  margin-bottom: 10px;
+}
+.quick-cash { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.change-row { display: flex; justify-content: space-between; font-size: 14px; font-weight: 700; margin-top: 8px; }
+.change-ok { color: #0f766e; }
+.change-err { color: #dc2626; }
+
+.qr-box { text-align: center; }
+.qr-canvas-wrap {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  margin: 10px 0;
+  min-width: 240px;
+  min-height: 240px;
+}
+.qr-meta { text-align: left; font-size: 13px; background: #f9fafb; border-radius: 8px; padding: 10px 12px; }
+.qr-meta .row { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; }
+
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 860px) { .grid-2 { grid-template-columns: 1fr; } }
+
+.pill-on { background: #dcfce7; color: #166534; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.pill-off { background: #fee2e2; color: #991b1b; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+
+.toast-wrap {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 100;
+}
+.toast {
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(0,0,0,.12);
+  background: #1f2937;
+  color: #fff;
+  max-width: 340px;
+}
+.toast-ok { background: #0f766e; }
+.toast-warn { background: #b45309; }
+.toast-err { background: #b91c1c; }

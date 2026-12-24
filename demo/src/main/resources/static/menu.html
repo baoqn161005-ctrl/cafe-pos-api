@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quản lý menu & VietQR | Cafe POS</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <span class="brand">Cafe POS — Quản lý menu</span>
+      <span id="userBadge" class="badge"></span>
+    </div>
+    <div class="topbar-right">
+      <a href="/pos.html" class="btn btn-ghost btn-sm">Quay lại bán hàng</a>
+      <a href="/history.html" class="btn btn-ghost btn-sm">Lịch sử ca</a>
+      <button onclick="logout()" class="btn btn-ghost btn-sm">Đăng xuất</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="deniedBox" class="alert hidden">Trang này chỉ dành cho tài khoản Quản lý (ADMIN).</div>
+
+    <div id="adminWrap" class="hidden">
+      <!-- Cấu hình VietQR cục bộ (lưu localStorage, không lộ STK lên GitHub) -->
+      <section class="card" style="margin-bottom:16px">
+        <h3 style="margin:0 0 6px">Cấu hình tài khoản ngân hàng nhận VietQR</h3>
+        <p style="margin:0 0 12px;font-size:12px;color:#6b7280">Lưu cục bộ trên trình duyệt máy quầy (localStorage). Không đẩy số tài khoản thật vào code GitHub.</p>
+        <div class="filters">
+          <div class="field">
+            <label>Mã BIN ngân hàng (6 số)</label>
+            <input id="qrBin" type="text" maxlength="6" placeholder="Tra mã BIN NAPAS 6 số">
+          </div>
+          <div class="field">
+            <label>Số tài khoản</label>
+            <input id="qrAcc" type="text" placeholder="Nhập số tài khoản nhận tiền">
+          </div>
+          <div class="field">
+            <label>Tên chủ TK (không dấu)</label>
+            <input id="qrName" type="text" placeholder="VD: NGUYEN VAN A">
+          </div>
+          <button id="saveQrBtn" class="btn btn-primary">Lưu cấu hình QR</button>
+        </div>
+      </section>
+
+      <div class="grid-2">
+        <!-- Nhóm món -->
+        <section class="card">
+          <h3 style="margin:0 0 10px">Nhóm món (Categories)</h3>
+          <form id="catForm" class="filters" style="margin-bottom:12px">
+            <input id="catId" type="hidden">
+            <div class="field">
+              <label>Tên nhóm</label>
+              <input id="catName" required placeholder="VD: Cà phê">
+            </div>
+            <div class="field" style="min-width:90px">
+              <label>Thứ tự</label>
+              <input id="catOrder" type="number" value="1" min="0">
+            </div>
+            <button type="submit" class="btn btn-primary" id="catSaveBtn">Thêm</button>
+            <button type="button" class="btn btn-outline hidden" id="catCancelBtn" onclick="resetCatForm()">Hủy</button>
+          </form>
+          <table>
+            <thead>
+              <tr><th>Tên</th><th>Thứ tự</th><th>Trạng thái</th><th></th></tr>
+            </thead>
+            <tbody id="catBody"></tbody>
+          </table>
+        </section>
+
+        <!-- Món nước -->
+        <section class="card">
+          <h3 style="margin:0 0 10px">Món nước (Drinks)</h3>
+          <form id="drinkForm" class="filters" style="margin-bottom:12px">
+            <input id="drinkId" type="hidden">
+            <div class="field">
+              <label>Nhóm</label>
+              <select id="drinkCat" required></select>
+            </div>
+            <div class="field">
+              <label>Tên món</label>
+              <input id="drinkName" required placeholder="VD: Bạc xỉu">
+            </div>
+            <div class="field" style="min-width:110px">
+              <label>Giá (VNĐ)</label>
+              <input id="drinkPrice" type="number" min="1000" step="500" required>
+            </div>
+            <button type="submit" class="btn btn-primary" id="drinkSaveBtn">Thêm</button>
+            <button type="button" class="btn btn-outline hidden" id="drinkCancelBtn" onclick="resetDrinkForm()">Hủy</button>
+          </form>
+          <div style="overflow-x:auto">
+            <table>
+              <thead>
+                <tr><th>Món</th><th>Nhóm</th><th class="text-right">Giá</th><th>Trạng thái</th><th></th></tr>
+              </thead>
+              <tbody id="drinkBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/vietqr.js"></script>
+  <script>
+    const user = requireAuth();
+    let categories = [];
+    let drinks = [];
+
+    function resetCatForm() {
+      document.getElementById('catId').value = '';
+      document.getElementById('catName').value = '';
+      document.getElementById('catOrder').value = '1';
+      document.getElementById('catSaveBtn').textContent = 'Thêm';
+      document.getElementById('catCancelBtn').classList.add('hidden');
+    }
+
+    function resetDrinkForm() {
+      document.getElementById('drinkId').value = '';
+      document.getElementById('drinkName').value = '';
+      document.getElementById('drinkPrice').value = '';
+      document.getElementById('drinkSaveBtn').textContent = 'Thêm';
+      document.getElementById('drinkCancelBtn').classList.add('hidden');
+    }
+
+    function editCat(id) {
+      const c = categories.find(x => x.id === id);
+      if (!c) return;
+      document.getElementById('catId').value = c.id;
+      document.getElementById('catName').value = c.name;
+      document.getElementById('catOrder').value = c.sortOrder ?? 0;
+      document.getElementById('catSaveBtn').textContent = 'Lưu';
+      document.getElementById('catCancelBtn').classList.remove('hidden');
+    }
+
+    function editDrink(id) {
+      const d = drinks.find(x => x.id === id);
+      if (!d) return;
+      document.getElementById('drinkId').value = d.id;
+      document.getElementById('drinkCat').value = d.categoryId;
+      document.getElementById('drinkName').value = d.name;
+      document.getElementById('drinkPrice').value = Number(d.price);
+      document.getElementById('drinkSaveBtn').textContent = 'Lưu';
+      document.getElementById('drinkCancelBtn').classList.remove('hidden');
+    }
+
+    async function loadData() {
+      try {
+        [categories, drinks] = await Promise.all([
+          apiFetch('/api/categories'),
+          apiFetch('/api/drinks')
+        ]);
+        render();
+      } catch (err) {
+        showToast(err.message, 'err');
+      }
+    }
+
+    function render() {
+      document.getElementById('drinkCat').innerHTML = categories.map(c =>
+        `<option value="${c.id}">${escapeHtml(c.name)}</option>`
+      ).join('');
+
+      document.getElementById('catBody').innerHTML = categories.map(c => `
+        <tr>
+          <td>${escapeHtml(c.name)}</td>
+          <td>${c.sortOrder ?? 0}</td>
+          <td><span class="${c.active ? 'pill-on' : 'pill-off'}">${c.active ? 'Đang hiện' : 'Đang ẩn'}</span></td>
+          <td style="white-space:nowrap">
+            <button class="btn btn-outline btn-sm" onclick="editCat(${c.id})">Sửa</button>
+            <button class="btn btn-outline btn-sm" onclick="toggleCat(${c.id}, ${!c.active})">${c.active ? 'Ẩn' : 'Hiện'}</button>
+          </td>
+        </tr>
+      `).join('');
+
+      document.getElementById('drinkBody').innerHTML = drinks.map(d => `
+        <tr>
+          <td><strong>${escapeHtml(d.name)}</strong></td>
+          <td>${escapeHtml(d.categoryName)}</td>
+          <td class="text-right">${formatVnd(d.price)}</td>
+          <td><span class="${d.active ? 'pill-on' : 'pill-off'}">${d.active ? 'Đang bán' : 'Tạm ẩn'}</span></td>
+          <td style="white-space:nowrap">
+            <button class="btn btn-outline btn-sm" onclick="editDrink(${d.id})">Sửa</button>
+            <button class="btn btn-outline btn-sm" onclick="toggleDrink(${d.id}, ${!d.active})">${d.active ? 'Tạm ẩn' : 'Mở bán'}</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    document.getElementById('catForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('catId').value;
+      const body = {
+        name: document.getElementById('catName').value.trim(),
+        sortOrder: Number(document.getElementById('catOrder').value || 0)
+      };
+      try {
+        await apiFetch(id ? `/api/categories/${id}` : '/api/categories', {
+          method: id ? 'PATCH' : 'POST',
+          body: JSON.stringify(body)
+        });
+        showToast(id ? 'Đã cập nhật nhóm món' : 'Đã thêm nhóm món');
+        resetCatForm();
+        await loadData();
+      } catch (err) {
+        showToast(err.message, 'err');
+      }
+    };
+
+    document.getElementById('drinkForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('drinkId').value;
+      const body = {
+        categoryId: Number(document.getElementById('drinkCat').value),
+        name: document.getElementById('drinkName').value.trim(),
+        price: Number(document.getElementById('drinkPrice').value)
+      };
+      try {
+        await apiFetch(id ? `/api/drinks/${id}` : '/api/drinks', {
+          method: id ? 'PATCH' : 'POST',
+          body: JSON.stringify(body)
+        });
+        showToast(id ? 'Đã cập nhật món' : 'Đã thêm món mới');
+        resetDrinkForm();
+        await loadData();
+      } catch (err) {
+        showToast(err.message, 'err');
+      }
+    };
+
+    async function toggleCat(id, active) {
+      try {
+        await apiFetch(`/api/categories/${id}`, { method: 'PATCH', body: JSON.stringify({ active }) });
+        showToast(active ? 'Đã hiện lại nhóm món' : 'Đã ẩn nhóm món');
+        await loadData();
+      } catch (err) { showToast(err.message, 'err'); }
+    }
+
+    async function toggleDrink(id, active) {
+      try {
+        await apiFetch(`/api/drinks/${id}`, { method: 'PATCH', body: JSON.stringify({ active }) });
+        showToast(active ? 'Đã mở bán lại' : 'Đã tạm ẩn món');
+        await loadData();
+      } catch (err) { showToast(err.message, 'err'); }
+    }
+
+    document.getElementById('saveQrBtn').onclick = () => {
+      const bin = document.getElementById('qrBin').value.replace(/\D/g, '');
+      const acc = document.getElementById('qrAcc').value.trim();
+      const name = document.getElementById('qrName').value.trim();
+      if (bin.length !== 6 || !acc) {
+        showToast('Nhập đúng mã BIN 6 chữ số và số tài khoản', 'warn');
+        return;
+      }
+      saveVietQrConfig({ bankBin: bin, accountNo: acc, accountName: name });
+      showToast('Đã lưu cấu hình VietQR trên trình duyệt này');
+    };
+
+    if (user) {
+      document.getElementById('userBadge').textContent = `${user.fullName} (${user.role})`;
+      if (user.role !== 'ADMIN') {
+        document.getElementById('deniedBox').classList.remove('hidden');
+      } else {
+        document.getElementById('adminWrap').classList.remove('hidden');
+        const cfg = getVietQrConfig();
+        if (cfg) {
+          document.getElementById('qrBin').value = cfg.bankBin;
+          document.getElementById('qrAcc').value = cfg.accountNo;
+          document.getElementById('qrName').value = cfg.accountName || '';
+        }
+        loadData();
+      }
+    }
+  </script>
+</body>
+</html>

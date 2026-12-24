@@ -21,6 +21,7 @@
       </select>
       <button id="openShiftBtn" class="btn btn-primary btn-sm hidden">Mở ca</button>
       <button id="closeShiftBtn" class="btn btn-danger btn-sm hidden">Đóng ca & In phiếu</button>
+      <a id="menuNavLink" href="/menu.html" class="btn btn-ghost btn-sm hidden">Quản lý menu</a>
       <a href="/history.html" class="btn btn-ghost btn-sm">Lịch sử ca</a>
       <button onclick="logout()" class="btn btn-ghost btn-sm">Đăng xuất</button>
     </div>
@@ -32,6 +33,9 @@
     <div class="pos-grid">
       <!-- Left: Menu -->
       <section class="card">
+        <div class="field" style="margin-bottom:10px">
+          <input id="searchInput" type="search" placeholder="Tìm nhanh tên món...">
+        </div>
         <div id="categoryTabs" class="tabs"></div>
         <div id="drinkGrid" class="drink-grid"></div>
       </section>
@@ -42,7 +46,24 @@
         <div id="cartList"></div>
         <div class="pay-methods">
           <button type="button" id="payCash" class="btn btn-primary btn-sm" style="justify-content:center">Tiền mặt</button>
-          <button type="button" id="payTransfer" class="btn btn-outline btn-sm" style="justify-content:center">Chuyển khoản</button>
+          <button type="button" id="payTransfer" class="btn btn-outline btn-sm" style="justify-content:center">Chuyển khoản (QR)</button>
+        </div>
+        <div id="cashBox" class="cash-box hidden">
+          <div class="field" style="margin-bottom:0">
+            <label for="cashReceived">Tiền khách đưa (để trống nếu đưa đủ)</label>
+            <input id="cashReceived" type="number" min="0" step="1000" placeholder="Ví dụ: 100000">
+          </div>
+          <div class="quick-cash">
+            <button type="button" class="note-chip" onclick="setCashExact()">Đủ tiền</button>
+            <button type="button" class="note-chip" onclick="setCashPreset(50000)">50k</button>
+            <button type="button" class="note-chip" onclick="setCashPreset(100000)">100k</button>
+            <button type="button" class="note-chip" onclick="setCashPreset(200000)">200k</button>
+            <button type="button" class="note-chip" onclick="setCashPreset(500000)">500k</button>
+          </div>
+          <div id="cashChangeRow" class="change-row hidden">
+            <span id="cashChangeLabel">Tiền thối lại</span>
+            <span id="cashChangeValue">0đ</span>
+          </div>
         </div>
         <div class="total-row">
           <span>Tổng cộng</span>
@@ -73,6 +94,29 @@
     </section>
   </main>
 
+  <!-- Modal VietQR động -->
+  <div id="qrModal" class="modal-backdrop hidden">
+    <div class="modal qr-box">
+      <h3 style="margin:0 0 4px">Quét VietQR để thanh toán</h3>
+      <div style="font-size:12px;color:#6b7280">Số tiền và nội dung tự điền sẵn — chỉ cần xác nhận chuyển khoản</div>
+      <div id="qrCanvas" class="qr-canvas-wrap"></div>
+      <div class="qr-meta">
+        <div class="row"><span>Chủ TK:</span><strong id="qrAccName">—</strong></div>
+        <div class="row"><span>Số TK:</span><strong id="qrAccNo">—</strong></div>
+        <div class="row"><span>Số tiền:</span><strong id="qrAmount" style="color:#0f766e">0đ</strong></div>
+        <div class="row">
+          <span>Nội dung CK:</span>
+          <span><strong id="qrMemo">—</strong> <button type="button" class="btn btn-outline btn-sm" onclick="copyQrMemo()">Chép</button></span>
+        </div>
+      </div>
+      <p style="font-size:11px;color:#92400e;margin:8px 0 0">Kiểm tra biến động số dư / loa báo tiền trước khi bấm xác nhận lưu đơn.</p>
+      <div class="modal-actions" style="justify-content:center">
+        <button id="qrConfirmBtn" class="btn btn-primary">Đã nhận tiền & Lưu hóa đơn</button>
+        <button id="qrCancelBtn" class="btn btn-outline">Đóng</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal preview receipt -->
   <div id="receiptModal" class="modal-backdrop hidden">
     <div class="modal">
@@ -89,272 +133,11 @@
   <div id="print-area"></div>
 
   <script src="/js/api.js"></script>
-  <script>
-    const user = requireAuth();
-    let categories = [];
-    let drinks = [];
-    let selectedCatId = null;
-    let currentShift = null;
-    let cart = [];
-    let paymentMethod = 'CASH';
-    let checkoutKey = null;
-
-    function showBanner(msg, type = 'error') {
-      const b = document.getElementById('banner');
-      if (!msg) { b.classList.add('hidden'); return; }
-      b.className = 'alert ' + (type === 'warn' ? 'alert-warn' : type === 'ok' ? 'alert-ok' : '');
-      b.textContent = msg;
-    }
-
-    function canOperateShift() {
-      return currentShift && (user.role === 'ADMIN' || currentShift.userId === user.userId);
-    }
-
-    function openPrintModal(html, showLogout = false) {
-      document.getElementById('receiptPreview').innerHTML = html;
-      document.getElementById('print-area').innerHTML = html;
-      document.getElementById('logoutAfterCloseBtn').classList.toggle('hidden', !showLogout);
-      document.getElementById('receiptModal').classList.remove('hidden');
-    }
-
-    document.getElementById('printBtn').onclick = () => window.print();
-    document.getElementById('logoutAfterCloseBtn').onclick = () => logout();
-    document.getElementById('closeModalBtn').onclick = () => {
-      document.getElementById('receiptModal').classList.add('hidden');
-    };
-
-    document.getElementById('payCash').onclick = () => setPayment('CASH');
-    document.getElementById('payTransfer').onclick = () => setPayment('TRANSFER');
-
-    function setPayment(method) {
-      paymentMethod = method;
-      document.getElementById('payCash').className = 'btn btn-sm ' + (method === 'CASH' ? 'btn-primary' : 'btn-outline');
-      document.getElementById('payTransfer').className = 'btn btn-sm ' + (method === 'TRANSFER' ? 'btn-primary' : 'btn-outline');
-      checkoutKey = null;
-    }
-
-    function renderCategories() {
-      const wrap = document.getElementById('categoryTabs');
-      const allTab = `<button class="tab ${selectedCatId === null ? 'active' : ''}" onclick="selectCat(null)">Tất cả</button>`;
-      wrap.innerHTML = allTab + categories.map(c =>
-        `<button class="tab ${selectedCatId === c.id ? 'active' : ''}" onclick="selectCat(${c.id})">${escapeHtml(c.name)}</button>`
-      ).join('');
-    }
-
-    function selectCat(id) {
-      selectedCatId = id;
-      renderCategories();
-      renderDrinks();
-    }
-
-    function renderDrinks() {
-      const list = selectedCatId === null ? drinks : drinks.filter(d => d.categoryId === selectedCatId);
-      document.getElementById('drinkGrid').innerHTML = list.map(d => `
-        <button class="drink-btn" onclick="addToCart(${d.id})">
-          <div class="drink-name">${escapeHtml(d.name)}</div>
-          <div class="drink-price">${formatVnd(d.price)}</div>
-          <div class="drink-cat">${escapeHtml(d.categoryName)}</div>
-        </button>
-      `).join('') || '<div style="color:#6b7280">Chưa có món nào</div>';
-    }
-
-    function addToCart(drinkId) {
-      if (!canOperateShift()) {
-        showBanner('Vui lòng mở ca của bạn trước khi bấm món', 'warn');
-        return;
-      }
-      const drink = drinks.find(d => d.id === drinkId);
-      if (!drink) return;
-      const found = cart.find(i => i.drinkId === drinkId && !i.note);
-      if (found) found.quantity++;
-      else cart.push({ drinkId: drink.id, name: drink.name, price: Number(drink.price), quantity: 1, note: '' });
-      checkoutKey = null;
-      renderCart();
-    }
-
-    function changeQty(idx, delta) {
-      cart[idx].quantity += delta;
-      if (cart[idx].quantity <= 0) cart.splice(idx, 1);
-      checkoutKey = null;
-      renderCart();
-    }
-
-    function updateNote(idx, val) {
-      cart[idx].note = val;
-      checkoutKey = null;
-    }
-
-    function renderCart() {
-      const wrap = document.getElementById('cartList');
-      if (cart.length === 0) {
-        wrap.innerHTML = '<div style="color:#6b7280;padding:12px 0;font-size:14px">Chọn món bên trái để tạo đơn</div>';
-        document.getElementById('cartTotal').textContent = '0đ';
-        document.getElementById('checkoutBtn').disabled = true;
-        return;
-      }
-
-      let total = 0;
-      wrap.innerHTML = cart.map((item, idx) => {
-        const sub = item.price * item.quantity;
-        total += sub;
-        return `
-          <div class="cart-item">
-            <div class="cart-item-top">
-              <div>
-                <div style="font-weight:600;font-size:14px">${escapeHtml(item.name)}</div>
-                <div style="font-size:12px;color:#6b7280">${formatVnd(item.price)}</div>
-              </div>
-              <div class="qty-ctrl">
-                <button class="qty-btn" onclick="changeQty(${idx}, -1)">-</button>
-                <span style="min-width:20px;text-align:center">${item.quantity}</span>
-                <button class="qty-btn" onclick="changeQty(${idx}, 1)">+</button>
-              </div>
-              <div style="font-weight:600;min-width:72px;text-align:right">${formatVnd(sub)}</div>
-            </div>
-            <input class="cart-note" placeholder="Ghi chú (ít đường, ít đá...)" value="${escapeHtml(item.note)}" oninput="updateNote(${idx}, this.value)">
-          </div>
-        `;
-      }).join('');
-
-      document.getElementById('cartTotal').textContent = formatVnd(total);
-      document.getElementById('checkoutBtn').disabled = !canOperateShift();
-    }
-
-    async function loadShiftAndOrders() {
-      const badge = document.getElementById('shiftBadge');
-      const openBtn = document.getElementById('openShiftBtn');
-      const closeBtn = document.getElementById('closeShiftBtn');
-      const adminSel = document.getElementById('adminShiftSelect');
-
-      try {
-        currentShift = await apiFetch('/api/shifts/current');
-      } catch (err) {
-        if (err.status === 404) currentShift = null;
-        else { showBanner(err.message); return; }
-      }
-
-      if (!currentShift) {
-        badge.className = 'badge badge-closed';
-        badge.textContent = 'Chưa mở ca';
-        openBtn.classList.remove('hidden');
-        adminSel.classList.toggle('hidden', user.role !== 'ADMIN');
-        closeBtn.classList.add('hidden');
-        document.getElementById('ordersBody').innerHTML = '';
-        showBanner('Chưa có ca nào đang mở. Bấm "Mở ca" để bắt đầu bán hàng.', 'warn');
-      } else {
-        badge.className = 'badge badge-open';
-        badge.textContent = `${shiftLabel(currentShift.shiftType)} · ${currentShift.staffName} · ${formatVnd(currentShift.totalRevenue)}`;
-        openBtn.classList.add('hidden');
-        adminSel.classList.add('hidden');
-        closeBtn.classList.toggle('hidden', !canOperateShift());
-        if (!canOperateShift()) {
-          showBanner(`Đang mở ${shiftLabel(currentShift.shiftType)} của ${currentShift.staffName}. Hãy đóng ca trước rồi mới giao ca.`, 'warn');
-        } else {
-          showBanner('');
-        }
-        await loadOrders(currentShift.id);
-      }
-      renderCart();
-    }
-
-    async function loadOrders(shiftId) {
-      const orders = await apiFetch(`/api/orders?shiftId=${shiftId}`);
-      document.getElementById('ordersBody').innerHTML = orders.map(o => {
-        const summary = o.items.map(i => `${escapeHtml(i.drinkName)} x${i.quantity}`).join(', ');
-        const action = (o.status === 'PAID' && canOperateShift())
-          ? `<button class="btn btn-outline btn-sm" onclick="cancelOrder(${o.id})">Hủy</button>`
-          : '';
-        return `
-          <tr>
-            <td><strong>${escapeHtml(o.orderCode)}</strong></td>
-            <td>${escapeHtml(formatDateTime(o.createdAt))}</td>
-            <td>${escapeHtml(paymentLabel(o.paymentMethod))}</td>
-            <td>${summary}</td>
-            <td class="text-right">${formatVnd(o.totalAmount)}</td>
-            <td>${o.status === 'PAID' ? 'Đã thanh toán' : '<span style="color:#dc2626">Đã hủy</span>'}</td>
-            <td>${action}</td>
-          </tr>
-        `;
-      }).join('') || '<tr><td colspan="7" style="color:#6b7280">Chưa có hóa đơn nào trong ca</td></tr>';
-    }
-
-    document.getElementById('openShiftBtn').onclick = async () => {
-      try {
-        const body = user.role === 'ADMIN'
-          ? { shiftType: document.getElementById('adminShiftSelect').value }
-          : {};
-        await apiFetch('/api/shifts/open', { method: 'POST', body: JSON.stringify(body) });
-        await loadShiftAndOrders();
-      } catch (err) {
-        showBanner(err.message);
-      }
-    };
-
-    document.getElementById('closeShiftBtn').onclick = async () => {
-      if (!currentShift || !confirm(`Xác nhận đóng ${shiftLabel(currentShift.shiftType)}? Sau khi đóng sẽ không thể thêm/hủy hóa đơn.`)) return;
-      try {
-        const report = await apiFetch(`/api/shifts/${currentShift.id}/close`, {
-          method: 'POST',
-          body: JSON.stringify({})
-        });
-        openPrintModal(buildShiftReceiptHtml(report), true);
-        await loadShiftAndOrders();
-      } catch (err) {
-        showBanner(err.message);
-      }
-    };
-
-    document.getElementById('checkoutBtn').onclick = async () => {
-      if (cart.length === 0 || !canOperateShift()) return;
-      const btn = document.getElementById('checkoutBtn');
-      btn.disabled = true;
-      if (!checkoutKey) checkoutKey = generateUuid();
-
-      try {
-        const order = await apiFetch('/api/orders', {
-          method: 'POST',
-          headers: { 'Idempotency-Key': checkoutKey },
-          body: JSON.stringify({
-            paymentMethod,
-            items: cart.map(i => ({ drinkId: i.drinkId, quantity: i.quantity, note: i.note || null }))
-          })
-        });
-        cart = [];
-        checkoutKey = null;
-        renderCart();
-        openPrintModal(buildOrderReceiptHtml(order), false);
-        await loadShiftAndOrders();
-      } catch (err) {
-        showBanner(err.message);
-        btn.disabled = false;
-      }
-    };
-
-    async function cancelOrder(id) {
-      if (!confirm('Xác nhận hủy hóa đơn này?')) return;
-      try {
-        await apiFetch(`/api/orders/${id}/cancel`, { method: 'PATCH' });
-        await loadShiftAndOrders();
-      } catch (err) {
-        showBanner(err.message);
-      }
-    }
-
-    (async () => {
-      if (!user) return;
-      document.getElementById('userBadge').textContent = `${user.fullName} (${user.role})`;
-      try {
-        [categories, drinks] = await Promise.all([
-          apiFetch('/api/categories?activeOnly=true'),
-          apiFetch('/api/drinks?activeOnly=true')
-        ]);
-        renderCategories();
-        renderDrinks();
-        await loadShiftAndOrders();
-      } catch (err) {
-        showBanner(err.message);
-      }
-    })();
-  </script>
+  <script src="/js/qrcode.min.js"></script>
+  <script src="/js/vietqr.js"></script>
+  <script src="/js/pos/state.js"></script>
+  <script src="/js/pos/menu-cart.js"></script>
+  <script src="/js/pos/payment.js"></script>
+  <script src="/js/pos/main.js"></script>
 </body>
 </html>

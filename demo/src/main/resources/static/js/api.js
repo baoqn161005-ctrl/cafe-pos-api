@@ -131,7 +131,7 @@ function buildShiftReceiptHtml(report) {
   `;
 }
 
-function buildOrderReceiptHtml(order) {
+function buildOrderReceiptHtml(order, cashMeta = null) {
   const rows = (order.items || []).map(it => `
     <div>
       <div class="row">
@@ -141,6 +141,13 @@ function buildOrderReceiptHtml(order) {
       ${it.note ? `<div style="font-size:11px;padding-left:8px">- ${escapeHtml(it.note)}</div>` : ''}
     </div>
   `).join('');
+
+  const cashLines = (order.paymentMethod === 'CASH' && cashMeta && cashMeta.cashReceived > 0)
+    ? `
+      <div class="row"><span>Khách đưa:</span><span>${formatVnd(cashMeta.cashReceived)}</span></div>
+      <div class="row"><span>Tiền thối:</span><span>${formatVnd(cashMeta.change)}</span></div>
+    `
+    : '';
 
   return `
     <div class="receipt">
@@ -154,8 +161,58 @@ function buildOrderReceiptHtml(order) {
       <hr>
       <div class="row bold" style="font-size:14px"><span>TỔNG CỘNG:</span><span>${formatVnd(order.totalAmount)}</span></div>
       <div class="row"><span>Thanh toán:</span><span>${escapeHtml(paymentLabel(order.paymentMethod))}</span></div>
+      ${cashLines}
       <hr>
       <div class="sub">Cảm ơn quý khách!</div>
     </div>
   `;
+}
+
+function normalizeVi(str) {
+  return String(str ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase();
+}
+
+function showToast(message, type = 'ok') {
+  let wrap = document.getElementById('toast-wrap');
+  if (!wrap) {
+    wrap = document.createElement('div');
+    wrap.id = 'toast-wrap';
+    wrap.className = 'toast-wrap';
+    document.body.appendChild(wrap);
+  }
+  const el = document.createElement('div');
+  el.className = 'toast ' + (type === 'err' ? 'toast-err' : type === 'warn' ? 'toast-warn' : 'toast-ok');
+  el.textContent = message;
+  wrap.appendChild(el);
+  setTimeout(() => el.remove(), 3200);
+}
+
+function confirmModal(message, title = 'Xác nhận thao tác') {
+  return new Promise((resolve) => {
+    const backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop';
+    backdrop.innerHTML = `
+      <div class="modal" style="max-width:380px">
+        <h3 style="margin:0 0 8px">${escapeHtml(title)}</h3>
+        <p style="margin:0;font-size:14px;color:#374151">${escapeHtml(message)}</p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" data-act="cancel">Hủy</button>
+          <button type="button" class="btn btn-danger" data-act="ok">Đồng ý</button>
+        </div>
+      </div>
+    `;
+    const finish = (val) => {
+      backdrop.remove();
+      resolve(val);
+    };
+    backdrop.querySelector('[data-act="cancel"]').onclick = () => finish(false);
+    backdrop.querySelector('[data-act="ok"]').onclick = () => finish(true);
+    backdrop.onclick = (e) => { if (e.target === backdrop) finish(false); };
+    document.body.appendChild(backdrop);
+  });
 }

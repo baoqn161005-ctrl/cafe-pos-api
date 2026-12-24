@@ -73,7 +73,7 @@ public class SecurityConfig {
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 // Trang tĩnh (giao diện POS sẽ kiểm tra token bằng JS và chuyển về login.html nếu chưa đăng nhập)
-                .requestMatchers("/", "/index.html", "/login.html", "/pos.html", "/history.html", "/css/**", "/js/**", "/favicon.ico").permitAll()
+                .requestMatchers("/", "/index.html", "/login.html", "/pos.html", "/history.html", "/menu.html", "/css/**", "/js/**", "/favicon.ico").permitAll()
                 // API công khai và Swagger
                 .requestMatchers("/api/health", "/api/auth/**").permitAll()
                 .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()

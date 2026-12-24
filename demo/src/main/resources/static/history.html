@@ -13,6 +13,7 @@
       <span id="userBadge" class="badge"></span>
     </div>
     <div class="topbar-right">
+      <a id="menuNavLink" href="/menu.html" class="btn btn-ghost btn-sm hidden">Quản lý menu</a>
       <a href="/pos.html" class="btn btn-ghost btn-sm">Quay lại bán hàng</a>
       <button onclick="logout()" class="btn btn-ghost btn-sm">Đăng xuất</button>
     </div>
@@ -170,6 +171,7 @@
         const today = new Date().toISOString().slice(0, 10);
         document.getElementById('fromDate').value = today;
         document.getElementById('toDate').value = today;
+        document.getElementById('menuNavLink').classList.remove('hidden');
       }
       loadShifts();
     }
