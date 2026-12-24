@@ -24,25 +24,20 @@ public record ShiftResponse(
     BigDecimal cashRevenue,
     BigDecimal transferRevenue,
     BigDecimal totalRevenue,
-    String note
+    String note,
+    BigDecimal openingCash,
+    BigDecimal expectedCash,
+    BigDecimal actualCash,
+    BigDecimal cashDiff
 ) {
     public static ShiftResponse from(Shift s) {
-        return new ShiftResponse(
-            s.getId(),
-            s.getShiftDate(),
-            s.getShiftType(),
-            s.getUser().getId(),
-            s.getUser().getUsername(),
-            s.getUser().getFullName(),
-            s.getStatus(),
-            s.getOpenedAt(),
-            s.getClosedAt(),
+        return fromWithLiveTotals(
+            s,
             s.getTotalOrders(),
             s.getCancelledOrders(),
             s.getCashRevenue(),
             s.getTransferRevenue(),
-            s.getTotalRevenue(),
-            s.getNote()
+            s.getTotalRevenue()
         );
     }
 
@@ -54,6 +49,12 @@ public record ShiftResponse(
             BigDecimal cashRevenue,
             BigDecimal transferRevenue,
             BigDecimal totalRevenue) {
+        BigDecimal opening = orZero(s.getOpeningCash());
+        BigDecimal cashRev = orZero(cashRevenue);
+        BigDecimal transferRev = orZero(transferRevenue);
+        BigDecimal totalRev = orZero(totalRevenue);
+        BigDecimal expected = opening.add(cashRev);
+
         return new ShiftResponse(
             s.getId(),
             s.getShiftDate(),
@@ -66,10 +67,18 @@ public record ShiftResponse(
             s.getClosedAt(),
             totalOrders,
             cancelledOrders,
-            cashRevenue,
-            transferRevenue,
-            totalRevenue,
-            s.getNote()
+            cashRev,
+            transferRev,
+            totalRev,
+            s.getNote(),
+            opening,
+            expected,
+            s.getActualCash(),
+            s.getCashDiff()
         );
+    }
+
+    private static BigDecimal orZero(BigDecimal value) {
+        return value != null ? value : BigDecimal.ZERO;
     }
 }

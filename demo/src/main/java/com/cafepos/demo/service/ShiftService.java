@@ -84,6 +84,8 @@ public class ShiftService {
         shift.setShiftDate(today);
         shift.setStatus(ShiftStatus.OPEN);
         shift.setOpenedAt(Instant.now());
+        BigDecimal openingCash = req.openingCash() != null ? req.openingCash() : BigDecimal.ZERO;
+        shift.setOpeningCash(openingCash);
         shift.setNote(trimToNull(req.note()));
 
         return ShiftResponse.from(shiftRepository.save(shift));
@@ -127,6 +129,12 @@ public class ShiftService {
         shift.setCashRevenue(totals.cashRevenue());
         shift.setTransferRevenue(totals.transferRevenue());
         shift.setTotalRevenue(totals.totalRevenue());
+        BigDecimal openingCash = shift.getOpeningCash() != null ? shift.getOpeningCash() : BigDecimal.ZERO;
+        BigDecimal expectedCash = openingCash.add(totals.cashRevenue());
+        BigDecimal cashDiff = req.actualCash().subtract(expectedCash);
+
+        shift.setActualCash(req.actualCash());
+        shift.setCashDiff(cashDiff);
         shift.setStatus(ShiftStatus.CLOSED);
         shift.setClosedAt(Instant.now());
 

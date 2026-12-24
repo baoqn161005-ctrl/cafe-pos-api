@@ -68,6 +68,20 @@ public class Shift {
     @Column(length = 255)
     private String note;
 
+    @Column(name = "opening_cash", nullable = false, precision = 14, scale = 2)
+    private BigDecimal openingCash = BigDecimal.ZERO;
+
+    @Column(name = "actual_cash", precision = 14, scale = 2)
+    private BigDecimal actualCash;
+
+    @Column(name = "cash_diff", precision = 14, scale = 2)
+    private BigDecimal cashDiff;
+
+    public BigDecimal getOpeningCash() { return openingCash; }
+    public void setOpeningCash(BigDecimal openingCash) {
+        this.openingCash = openingCash != null ? openingCash : BigDecimal.ZERO;
+    }
+
     public Shift() {}
 
     @PrePersist
@@ -102,4 +116,8 @@ public class Shift {
     public void setTotalRevenue(BigDecimal totalRevenue) { this.totalRevenue = totalRevenue; }
     public String getNote() { return note; }
     public void setNote(String note) { this.note = note; }
+    public BigDecimal getActualCash() { return actualCash; }
+    public void setActualCash(BigDecimal actualCash) { this.actualCash = actualCash; }
+    public BigDecimal getCashDiff() { return cashDiff; }
+    public void setCashDiff(BigDecimal cashDiff) { this.cashDiff = cashDiff; }
 }
