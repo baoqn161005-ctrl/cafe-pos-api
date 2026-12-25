@@ -1,152 +1,172 @@
-# Cafe POS API — Quản lý bán nước & chốt ca (3 ca Sáng / Trưa / Tối)
+# Cafe POS API
 
-Hệ thống POS gọn nhẹ cho quán nước vận hành theo 3 ca (Sáng, Trưa, Tối), tập trung giải quyết các bài toán thực tế tại quầy: **tính tiền & xuất hóa đơn nhanh**, **chốt cứng giá tại thời điểm bán**, **khóa số liệu sau khi đóng ca**, **chống bấm đúp thanh toán**, và **xem/in lại phiếu ca ngày cũ khổ 80mm**.
+[![CI](https://github.com/baoqn161005-ctrl/cafe-pos-api/actions/workflows/ci.yml/badge.svg)](https://github.com/baoqn161005-ctrl/cafe-pos-api/actions/workflows/ci.yml)
 
-> Dự án được xây dựng bằng **Java Spring Boot** + **PostgreSQL** kèm giao diện thu ngân tối giản (HTML/CSS/JS thuần đặt trong `src/main/resources/static/`) để chạy trọn luồng từ backend đến in phiếu mà không cần cài thêm Node.js.
+Ứng dụng POS cho quán đồ uống, hỗ trợ nhân viên theo ca và quản lý. Dự án tập trung vào tính tiền an toàn khi có request đồng thời, giữ nguyên lịch sử giao dịch và cung cấp quy trình vận hành từ bán hàng đến chốt ca.
 
-## Tính năng chính
+## Điểm nhấn kỹ thuật
 
-- **Phân quyền JWT (Stateless):** tách rõ tài khoản nhân viên theo ca (`STAFF`) và quản lý (`ADMIN`).
-  - `STAFF`: mở/đóng ca được phân công, tạo & hủy hóa đơn trong ca đang mở, xem và in lại phiếu ca.
-  - `ADMIN`: thêm/sửa/ẩn nhóm món & món nước, thao tác quản trị ca và xem tổng hợp doanh thu nhiều ngày.
-- **Chốt cứng giá lịch sử (Price Snapshot):** sao chép tên và đơn giá món vào `order_items` lúc tạo hóa đơn — đổi giá trên menu sau này không làm lệch bill cũ hay phiếu ca đã bán.
-- **Khóa an toàn dòng ca (`SELECT ... FOR UPDATE`):** khóa bi quan (`PESSIMISTIC_WRITE`) bản ghi `Shift` khi tạo đơn, hủy đơn và đóng ca để tránh chen ngang làm lệch tổng kết cuối ca.
-- **Chống bấm đúp thanh toán (`Idempotency-Key`):** mỗi lần thanh toán gửi kèm 1 UUID; dù bấm đúp hay bắn 5 request song song cùng key, hệ thống chỉ tạo duy nhất 1 hóa đơn.
-- **Tiền tệ chính xác:** toàn bộ phép tính dùng `BigDecimal` (tránh sai số số thực) và tách bạch `CASH` / `TRANSFER`.
-- **Ràng buộc dữ liệu tầng DB:** chỉ cho phép tối đa 1 ca `OPEN` tại một thời điểm và không mở trùng `(shift_date, shift_type)` bằng partial unique index trên PostgreSQL.
-- **3 màn hình thu ngân & mẫu in 80mm:** Đăng nhập (`/login.html`), Bán hàng + Đóng ca (`/pos.html`), Lịch sử ca (`/history.html`), in trực tiếp hoặc lưu PDF bằng CSS `@media print`.
+- **Đồng thời & toàn vẹn đơn hàng:** khóa ca bằng `SELECT ... FOR UPDATE`; `Idempotency-Key` chống tạo đơn lặp khi retry; PostgreSQL partial unique index chỉ cho phép một ca `OPEN` phù hợp.
+- **Lịch sử giá chính xác:** lưu snapshot tên món, size, topping và giá trên từng dòng đơn để chỉnh sửa menu không làm đổi giao dịch cũ.
+- **Thu hồi JWT:** claim `token_version` được đối chiếu với database; vô hiệu hóa/kích hoạt lại tài khoản hoặc reset mật khẩu sẽ bump version và làm token cũ hết hiệu lực.
+- **Audit & xuất báo cáo:** `audit_logs` ghi lịch sử thay đổi quản trị; CSV dùng UTF-8 BOM và trung hòa ô bắt đầu bằng ký tự có thể kích hoạt Formula Injection.
+- **Thanh toán QR:** VietQR được dựng ở client theo EMVCo TLV, kèm CRC-16/CCITT-FALSE.
+- **Database & kiểm thử:** Flyway quản lý schema, Hibernate chạy `ddl-auto=validate`; test tích hợp dùng PostgreSQL qua Testcontainers.
 
-## Kiến trúc công nghệ
+**Stack:** Java 21 · Spring Boot 4 · Spring Data JPA · Spring Security/JWT · PostgreSQL 16 · Flyway · Testcontainers · Docker Compose
 
-- **Backend:** Java, Spring Boot, Spring Security (OAuth2 Resource Server + HS256 JWT), Spring Data JPA (Hibernate), Jakarta Validation
-- **Database:** PostgreSQL
-- **API Docs:** Swagger UI (`springdoc-openapi`) tích hợp nút **Authorize** (Bearer JWT)
-- **Frontend:** HTML5, CSS3 (`@media print` khổ 80mm), Vanilla JavaScript
-- **Testing:** JUnit 5, Mockito (Unit Test) và `@SpringBootTest` đa luồng trên PostgreSQL thật
+## Chạy nhanh
 
-## Sơ đồ cơ sở dữ liệu (6 bảng)
+### Docker Compose
+
+```bash
+docker compose up --build
+```
+
+Mở [http://localhost:8080/login.html](http://localhost:8080/login.html). Có thể sao chép `.env.example` thành `.env` để đổi cấu hình local.
+
+### Maven local
+
+Cần PostgreSQL đang chạy và cấu hình datasource trong `demo/src/main/resources/application.properties`.
+
+```bash
+cd demo
+# macOS / Linux
+./mvnw spring-boot:run
+
+# Windows PowerShell
+.\mvnw.cmd spring-boot:run
+```
+
+### Tài khoản demo
+
+| Tài khoản | Mật khẩu | Quyền / ca |
+| --- | --- | --- |
+| `admin` | `Admin123!` | Quản lý |
+| `ca_sang` | `Sang123!` | Nhân viên ca sáng |
+| `ca_trua` | `Trua123!` | Nhân viên ca trưa |
+| `ca_toi` | `Toi123!` | Nhân viên ca tối |
+
+Seeder chỉ thêm dữ liệu tương ứng khi bảng còn trống. Hãy đổi mật khẩu demo trước khi dùng ngoài môi trường local.
+
+## ERD
 
 ```mermaid
 erDiagram
-    users ||--o{ shifts : "mở / giữ ca"
-    users ||--o{ orders : "tạo đơn"
-    categories ||--o{ drinks : "phân loại"
-    shifts ||--o{ orders : "chứa hóa đơn"
-    orders ||--|{ order_items : "gồm chi tiết"
-    drinks ||--o{ order_items : "tham chiếu"
+    users ||--o{ shifts : opens
+    users ||--o{ orders : creates
+    users o|--o{ audit_logs : acts
+    categories ||--o{ drinks : groups
+    drinks ||--o{ drink_sizes : offers
+    shifts ||--o{ orders : contains
+    orders ||--|{ order_items : includes
+    drinks ||--o{ order_items : snapshots
+    drink_sizes o|--o{ order_items : selected_size
+    order_items ||--o{ order_item_toppings : adds
+    toppings ||--o{ order_item_toppings : snapshots
 
     users {
         bigint id PK
         varchar username UK
-        varchar full_name
-        varchar password_hash
-        varchar role "STAFF | ADMIN"
-        varchar assigned_shift "MORNING | AFTERNOON | EVENING"
-        boolean active
+        varchar role
+        varchar assigned_shift
+        boolean is_active
+        int token_version
     }
     categories {
         bigint id PK
         varchar name UK
-        int sort_order
-        boolean active
+        int display_order
+        boolean is_active
     }
     drinks {
         bigint id PK
         bigint category_id FK
         varchar name
         numeric price
+        boolean is_active
+    }
+    drink_sizes {
+        bigint id PK
+        bigint drink_id FK
+        varchar name
+        numeric price
+    }
+    toppings {
+        bigint id PK
+        varchar name UK
+        numeric price
         boolean active
     }
     shifts {
         bigint id PK
         bigint user_id FK
-        varchar shift_type
         date shift_date
-        varchar status "OPEN | CLOSED"
-        timestamptz opened_at
-        timestamptz closed_at
-        int total_orders
-        int cancelled_orders
+        varchar shift_type
+        int session_number
+        varchar status
         numeric cash_revenue
         numeric transfer_revenue
-        numeric total_revenue
-        varchar note
     }
     orders {
         bigint id PK
         varchar order_code UK
         bigint shift_id FK
         bigint created_by_id FK
-        varchar payment_method "CASH | TRANSFER"
-        varchar status "PAID | CANCELLED"
         varchar idempotency_key UK
+        varchar payment_method
+        varchar status
+        numeric subtotal_amount
+        numeric discount_amount
         numeric total_amount
-        varchar note
-        timestamptz created_at
-        timestamptz cancelled_at
     }
     order_items {
         bigint id PK
         bigint order_id FK
         bigint drink_id FK
+        bigint size_id FK
         varchar drink_name_snapshot
         numeric unit_price_snapshot
         int quantity
         numeric line_total
-        varchar note
+    }
+    order_item_toppings {
+        bigint id PK
+        bigint order_item_id FK
+        bigint topping_id FK
+        varchar topping_name_snapshot
+        numeric unit_price_snapshot
+    }
+    audit_logs {
+        bigint id PK
+        bigint actor_id FK
+        varchar action
+        varchar entity_type
+        bigint entity_id
+        text old_value
+        text new_value
+        timestamptz created_at
     }
 ```
 
-> Lưu ý: có thêm 2 ràng buộc duy nhất ở PostgreSQL:
-> `uq_one_open_shift` (`ON shifts (status) WHERE status = 'OPEN'`) và `uq_shift_date_type_session` (`ON shifts (shift_date, shift_type, session_number)`).
+## Ảnh giao diện
 
-## Hướng dẫn chạy local
+| POS: chọn size/topping và áp dụng giảm giá | Popup VietQR thanh toán |
+| --- | --- |
+| ![POS với modal chọn size, topping và giảm giá](docs/images/pos-size-topping-discount.png) | ![Popup VietQR với số tiền và nội dung chuyển khoản](docs/images/vietqr-popup.png) |
 
-### 1. Chuẩn bị database
-- Tạo database trống tên `cafe_pos_db` trong PostgreSQL.
-- Cập nhật thông tin kết nối DB và khóa JWT dev trong `src/main/resources/application.properties` (không đẩy mật khẩu DB thật lên GitHub).
-- (Khuyến nghị) Chạy 2 câu lệnh tạo unique index:
-  ```sql
-  ALTER TABLE shifts ADD COLUMN IF NOT EXISTS session_number INT NOT NULL DEFAULT 1;
-  CREATE UNIQUE INDEX IF NOT EXISTS uq_one_open_shift ON shifts (status) WHERE status = 'OPEN';
-  CREATE UNIQUE INDEX IF NOT EXISTS uq_shift_date_type_session ON shifts (shift_date, shift_type, session_number);
-  ```
+| Phiếu chốt ca 80 mm có đối soát két | Dashboard doanh thu theo giờ cao điểm |
+| --- | --- |
+| ![Phiếu chốt ca 80 mm và khối đối soát tiền mặt](docs/images/receipt-80mm-cash-check.png) | ![Dashboard báo cáo doanh thu và giờ cao điểm](docs/images/dashboard-peak-hour.png) |
 
-### 2. Chạy ứng dụng
-```bash
-./mvnw spring-boot:run
-```
-- Giao diện POS: `http://localhost:8080/login.html`
-- Swagger UI: `http://localhost:8080/swagger-ui.html`
+**Tài khoản & JWT Ver**
 
-### 3. Tài khoản mẫu (tự động nạp khi khởi động)
-
-| Vai trò | Tên đăng nhập | Mật khẩu | Ca mặc định |
-|---|---|---|---|
-| Quản lý (`ADMIN`) | `admin` | `Admin123!` | Tất cả |
-| Nhân viên (`STAFF`) | `ca_sang` | `Sang123!` | Ca sáng |
-| Nhân viên (`STAFF`) | `ca_trua` | `Trua123!` | Ca trưa |
-| Nhân viên (`STAFF`) | `ca_toi` | `Toi123!` | Ca tối |
-
-### 4. Chạy kiểm thử tự động
-Đảm bảo PostgreSQL đang chạy và **không có ca nào đang ở trạng thái `OPEN`** trước khi chạy bài test đa luồng:
+![Danh sách tài khoản quản lý kèm phiên bản JWT](docs/images/accounts-jwt-version.png)
+## Kiểm thử & API
 
 ```bash
-./mvnw test -DargLine=-Duser.timezone=Asia/Ho_Chi_Minh
+cd demo
+./mvnw test
 ```
-*(Nếu đã cấu hình `argLine` trong `maven-surefire-plugin`, chỉ cần chạy `./mvnw test`.)*
 
-Các bài test cốt lõi:
-- `ShiftServiceTest`: kiểm tra cộng tách tiền mặt/chuyển khoản, bỏ qua đơn hủy và đếm tổng số ly.
-- `OrderServiceTest`: kiểm tra chốt giá lịch sử, trả về đơn cũ khi trùng `Idempotency-Key` và chặn hủy đơn thuộc ca đã đóng.
-- `OrderConcurrencyTest`: bắn 5 luồng đồng thời cùng `Idempotency-Key` (chỉ tạo đúng 1 hóa đơn) và đổi giá giữa ca (bill cũ giữ nguyên giá, phiếu ca tách dòng theo từng mức giá).
-
-## Ảnh minh họa
-
-| Màn hình bán hàng & giỏ hàng | Mẫu in bill / phiếu chốt ca (80mm) |
-|---|---|
-| ![POS Order](docs/images/pos-order.png) | ![Receipt 80mm](docs/images/receipt-80mm.png) |
-
-| Lịch sử ca & tổng hợp nhiều ngày (ADMIN) | Kết quả kiểm thử tự động |
-|---|---|
-| ![History Summary](docs/images/history-summary.png) | ![Test Results](docs/images/test-green.png) |
+Trên Windows PowerShell: `cd demo; .\mvnw.cmd test`. CI chạy Maven test khi push lên `main` và khi mở pull request vào `main`. Sau khi chạy ứng dụng, Swagger UI có tại [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html).
