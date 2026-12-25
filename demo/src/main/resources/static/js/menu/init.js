@@ -55,6 +55,7 @@ const user = requireAuth();
         document.getElementById('deniedBox').classList.remove('hidden');
       } else {
         document.getElementById('adminWrap').classList.remove('hidden');
+        document.getElementById('reportsNavLink').classList.remove('hidden');
         const cfg = getVietQrConfig();
         if (cfg) {
           document.getElementById('qrBin').value = cfg.bankBin;

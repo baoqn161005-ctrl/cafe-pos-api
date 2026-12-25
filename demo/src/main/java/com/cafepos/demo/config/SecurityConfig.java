@@ -70,7 +70,7 @@ public class SecurityConfig {
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 // Trang tĩnh (giao diện POS sẽ kiểm tra token bằng JS và chuyển về login.html nếu chưa đăng nhập)
-                .requestMatchers("/", "/index.html", "/login.html", "/pos.html", "/history.html", "/menu.html", "/css/**", "/js/**", "/favicon.ico").permitAll()
+                .requestMatchers("/", "/index.html", "/login.html", "/pos.html", "/history.html", "/menu.html", "/reports.html", "/css/**", "/js/**", "/favicon.ico").permitAll()
                 // API công khai và Swagger
                 .requestMatchers("/api/health", "/api/auth/**").permitAll()
                 .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
@@ -78,6 +78,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/categories", "/api/drinks", "/api/drink-sizes", "/api/toppings").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PATCH, "/api/categories/**", "/api/drinks/**", "/api/drink-sizes/**", "/api/toppings/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/shifts/summary").hasRole("ADMIN")
+                .requestMatchers("/api/reports/**").hasRole("ADMIN")
                 // Các API còn lại cần đăng nhập (STAFF hoặc ADMIN)
                 .anyRequest().authenticated()
             )

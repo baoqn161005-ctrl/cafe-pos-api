@@ -106,6 +106,10 @@ function bindEvents() {
   if (user.role === 'ADMIN' && menuNavLink) {
     menuNavLink.classList.remove('hidden');
   }
+  const reportsNavLink = document.getElementById('reportsNavLink');
+  if (user.role === 'ADMIN' && reportsNavLink) {
+    reportsNavLink.classList.remove('hidden');
+  }
 
   try {
     [categories, drinks] = await Promise.all([

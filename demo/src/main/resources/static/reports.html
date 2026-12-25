@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Báo cáo &amp; Thống kê | Cafe POS</title>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/menu.css">
+  <link rel="stylesheet" href="/css/reports.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <span class="brand">Cafe POS — Báo cáo</span>
+      <span id="userBadge" class="badge"></span>
+    </div>
+    <div class="topbar-right">
+      <a href="/pos.html" class="btn btn-ghost btn-sm">Bán hàng</a>
+      <a href="/menu.html" class="btn btn-ghost btn-sm">Quản lý menu</a>
+      <a href="/history.html" class="btn btn-ghost btn-sm">Lịch sử ca</a>
+      <button onclick="logout()" class="btn btn-ghost btn-sm">Đăng xuất</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="deniedBox" class="alert hidden">Trang báo cáo chỉ dành cho tài khoản Quản lý (ADMIN).</div>
+
+    <div id="adminWrap" class="hidden">
+      <section class="card report-filter-card">
+        <div class="preset-row">
+          <button type="button" id="presetToday" class="btn btn-outline btn-sm">Hôm nay</button>
+          <button type="button" id="preset7d" class="btn btn-outline btn-sm">7 ngày qua</button>
+          <button type="button" id="preset30d" class="btn btn-outline btn-sm">30 ngày qua</button>
+          <button type="button" id="presetMonth" class="btn btn-outline btn-sm">Tháng này</button>
+        </div>
+        <div class="filters report-filter-row">
+          <div class="field"><label for="fromDate">Từ ngày</label><input id="fromDate" type="date"></div>
+          <div class="field"><label for="toDate">Đến ngày</label><input id="toDate" type="date"></div>
+          <div class="field report-limit-field">
+            <label for="topLimitSelect">Số món Top</label>
+            <select id="topLimitSelect">
+              <option value="5">Top 5</option>
+              <option value="10" selected>Top 10</option>
+              <option value="20">Top 20</option>
+            </select>
+          </div>
+          <button id="applyFilterBtn" class="btn btn-primary">Xem báo cáo</button>
+          <div class="export-group">
+            <button type="button" id="exportOrdersBtn" class="btn btn-outline">Xuất CSV hóa đơn</button>
+            <button type="button" id="exportTopDrinksBtn" class="btn btn-outline">Xuất CSV Top món</button>
+          </div>
+        </div>
+        <div class="report-options">
+          <label class="check-inline">
+            <input id="closedOnlyToggle" type="checkbox">
+            <span>Chỉ tính các ca đã chốt</span>
+          </label>
+        </div>
+        <div id="errBox" class="alert hidden report-error"></div>
+      </section>
+
+      <div id="kpiGrid" class="kpi-grid report-kpi-grid"></div>
+
+      <section class="card report-section">
+        <div class="section-head">
+          <h3>Doanh thu theo khung giờ (giờ Việt Nam)</h3>
+          <span id="peakHourBadge" class="peak-badge hidden"></span>
+        </div>
+        <div id="hourlyChart"></div>
+      </section>
+
+      <div class="grid-2 report-section">
+        <section class="card">
+          <div class="section-head"><h3>Top món bán chạy</h3></div>
+          <div id="topDrinksList"></div>
+          <p class="muted-note">Doanh thu món tính theo giá gốc + size (chưa gồm topping), phần trăm tính trên tạm tính.</p>
+        </section>
+        <div class="report-side-stack">
+          <section class="card">
+            <div class="section-head"><h3>Top topping</h3></div>
+            <div id="topToppingsList"></div>
+          </section>
+          <section class="card">
+            <div class="section-head"><h3>Cơ cấu theo kênh bán</h3></div>
+            <div id="channelBreakdown"></div>
+          </section>
+        </div>
+      </div>
+
+      <section class="card report-section">
+        <div class="section-head"><h3>Xu hướng doanh thu theo ngày</h3></div>
+        <div id="dailyChart" class="daily-chart"></div>
+        <div class="report-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Ngày</th>
+                <th class="text-right">Đơn bán / Hủy</th>
+                <th class="text-right">Tạm tính</th>
+                <th class="text-right">Giảm giá</th>
+                <th class="text-right">Tiền mặt</th>
+                <th class="text-right">Chuyển khoản</th>
+                <th class="text-right">Thực thu</th>
+              </tr>
+            </thead>
+            <tbody id="dailyTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/js/core/auth.js"></script>
+  <script src="/js/core/http.js"></script>
+  <script src="/js/core/format.js"></script>
+  <script src="/js/core/receipt.js"></script>
+  <script src="/js/core/ui.js"></script>
+  <script src="/js/reports/charts.js"></script>
+  <script src="/js/reports/export-csv.js"></script>
+  <script src="/js/reports/init.js"></script>
+</body>
+</html>

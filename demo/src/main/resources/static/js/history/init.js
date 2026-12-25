@@ -23,6 +23,7 @@ const user = requireAuth();
         document.getElementById('fromDate').value = today;
         document.getElementById('toDate').value = today;
         document.getElementById('menuNavLink').classList.remove('hidden');
+        document.getElementById('reportsNavLink').classList.remove('hidden');
       }
       loadShifts();
     }
