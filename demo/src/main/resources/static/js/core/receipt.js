@@ -1,3 +1,12 @@
+function channelLabel(channel) {
+  return { DINE_IN: 'T\u1ea1i qu\u00e1n', TAKEAWAY: 'Mang \u0111i', APP: 'App giao' }[channel] || channel || 'T\u1ea1i qu\u00e1n';
+}
+
+function discountSummaryLabel(type, value) {
+  if (!type || value === null || value === undefined || Number(value) <= 0) return '';
+  return type === 'PERCENT' ? `${Number(value)}%` : formatVnd(value);
+}
+
 function buildShiftReceiptHtml(report) {
   const s = report.shift;
   const rows = (report.drinkSummaries || []).map(d => `
@@ -10,6 +19,13 @@ function buildShiftReceiptHtml(report) {
     <div class="row">
       <span>+ ${escapeHtml(t.toppingName)} (${formatVnd(t.unitPrice)}) x${t.quantitySold}</span>
       <span>${formatVnd(t.totalAmount)}</span>
+    </div>
+  `).join('');
+
+  const channelRows = (report.channelSummaries || []).map(c => `
+    <div class="row">
+      <span>${escapeHtml(channelLabel(c.salesChannel))} (${c.orderCount} &#273;&#417;n):</span>
+      <span>${formatVnd(c.totalRevenue)}</span>
     </div>
   `).join('');
 
@@ -62,7 +78,12 @@ function buildShiftReceiptHtml(report) {
       <div class="row"><span>Đơn đã hủy:</span><span>${s.cancelledOrders}</span></div>
       <div class="row"><span>Tiền mặt:</span><span>${formatVnd(s.cashRevenue)}</span></div>
       <div class="row"><span>Chuyển khoản:</span><span>${formatVnd(s.transferRevenue)}</span></div>
-      <div class="row bold" style="font-size:14px;margin-top:4px"><span>TỔNG DOANH THU:</span><span>${formatVnd(s.totalRevenue)}</span></div>
+      ${Number(report.totalDiscount || 0) > 0 ? `
+        <div class="row"><span>T&#7841;m t&#237;nh (gi&#225; g&#7889;c):</span><span>${formatVnd(report.subtotalRevenue)}</span></div>
+        <div class="row"><span>T&#7893;ng gi&#7843;m gi&#225;:</span><span>-${formatVnd(report.totalDiscount)}</span></div>
+      ` : ''}
+      <div class="row bold" style="font-size:14px;margin-top:4px"><span>T&#7892;NG DOANH THU:</span><span>${formatVnd(s.totalRevenue)}</span></div>
+      ${channelRows ? `<hr><div class="bold" style="margin-bottom:4px">DOANH THU THEO K&#202;NH</div>${channelRows}` : ''}
       ${auditHtml}
       ${s.note ? `<hr><div>Ghi chú: ${escapeHtml(s.note)}</div>` : ''}
       <hr>
@@ -97,12 +118,17 @@ function buildOrderReceiptHtml(order, cashMeta = null) {
       <h3>CAFE POS - HÓA ĐƠN</h3>
       <div class="sub">${escapeHtml(order.orderCode)}</div>
       <div class="row"><span>Ca:</span><span>${escapeHtml(shiftDisplayLabel(order.shiftType, order.shiftSessionNumber))} (${escapeHtml(order.shiftDate)})</span></div>
+      <div class="row"><span>K&#234;nh b&#225;n:</span><span>${escapeHtml(channelLabel(order.salesChannel))}</span></div>
       <div class="row"><span>Thu ngân:</span><span>${escapeHtml(order.createdByName)}</span></div>
       <div class="row"><span>Thời gian:</span><span>${escapeHtml(formatDateTime(order.createdAt))}</span></div>
       <hr>
       ${rows}
       <hr>
-      <div class="row bold" style="font-size:14px"><span>TỔNG CỘNG:</span><span>${formatVnd(order.totalAmount)}</span></div>
+      ${Number(order.discountAmount || 0) > 0 ? `
+        <div class="row"><span>T&#7841;m t&#237;nh:</span><span>${formatVnd(order.subtotalAmount)}</span></div>
+        <div class="row"><span>Gi&#7843;m gi&#225; (${escapeHtml(discountSummaryLabel(order.discountType, order.discountValue))}):</span><span>-${formatVnd(order.discountAmount)}</span></div>
+      ` : ''}
+      <div class="row bold" style="font-size:14px"><span>T&#7892;NG C&#7896;NG:</span><span>${formatVnd(order.totalAmount)}</span></div>
       <div class="row"><span>Thanh toán:</span><span>${escapeHtml(paymentLabel(order.paymentMethod))}</span></div>
       ${cashLines}
       <hr>

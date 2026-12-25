@@ -1,5 +1,37 @@
 package com.cafepos;
 
+import com.cafepos.demo.category.entity.Category;
+import com.cafepos.demo.drink.entity.Drink;
+import com.cafepos.demo.drink.repository.DrinkRepository;
+import com.cafepos.demo.drinksize.entity.DrinkSize;
+import com.cafepos.demo.drinksize.repository.DrinkSizeRepository;
+import com.cafepos.demo.exception.BadRequestException;
+import com.cafepos.demo.exception.ConflictException;
+import com.cafepos.demo.order.OrderService;
+import com.cafepos.demo.order.dto.CreateOrderRequest;
+import com.cafepos.demo.order.dto.OrderItemRequest;
+import com.cafepos.demo.order.dto.OrderResponse;
+import com.cafepos.demo.order.entity.Order;
+import com.cafepos.demo.order.entity.OrderItem;
+import com.cafepos.demo.order.entity.OrderItemTopping;
+import com.cafepos.demo.order.entity.OrderStatus;
+import com.cafepos.demo.order.entity.PaymentMethod;
+import com.cafepos.demo.order.entity.DiscountType;
+import com.cafepos.demo.order.entity.SalesChannel;
+import com.cafepos.demo.order.repository.OrderRepository;
+import com.cafepos.demo.shift.entity.Shift;
+import com.cafepos.demo.shift.entity.ShiftStatus;
+import com.cafepos.demo.shift.entity.ShiftType;
+import com.cafepos.demo.shift.repository.ShiftRepository;
+import com.cafepos.demo.topping.entity.Topping;
+import com.cafepos.demo.topping.repository.ToppingRepository;
+import com.cafepos.demo.user.entity.Role;
+import com.cafepos.demo.user.entity.User;
+import com.cafepos.demo.user.repository.UserRepository;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -7,29 +39,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
-
-import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.util.List;
-import java.util.Optional;
-
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
-
-import com.cafepos.demo.dto.CreateOrderRequest;
-import com.cafepos.demo.dto.OrderItemRequest;
-import com.cafepos.demo.dto.OrderResponse;
-import com.cafepos.demo.entity.*;
-import com.cafepos.demo.exception.BadRequestException;
-import com.cafepos.demo.exception.ConflictException;
-import com.cafepos.demo.repository.DrinkSizeRepository;
-import com.cafepos.demo.repository.DrinkRepository;
-import com.cafepos.demo.repository.OrderRepository;
-import com.cafepos.demo.repository.ShiftRepository;
-import com.cafepos.demo.repository.ToppingRepository;
-import com.cafepos.demo.repository.UserRepository;
-import com.cafepos.demo.service.OrderService;
 
 @ExtendWith(MockitoExtension.class)
 class OrderServiceTest {
@@ -75,7 +87,7 @@ class OrderServiceTest {
         when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
 
         CreateOrderRequest req = new CreateOrderRequest(
-            PaymentMethod.CASH, List.of(new OrderItemRequest(2L, 2, null, null, List.of())), null);
+            PaymentMethod.CASH, List.of(new OrderItemRequest(2L, 2, null, null, List.of())), null, null, null, null);
         OrderResponse res = orderService.createOrder(2L, req, null);
 
         // Đổi giá món sau khi bán xong
@@ -100,7 +112,7 @@ class OrderServiceTest {
         when(orderRepository.findByIdempotencyKeyWithDetails("dup-key-1")).thenReturn(Optional.of(existing));
 
         CreateOrderRequest req = new CreateOrderRequest(
-            PaymentMethod.CASH, List.of(new OrderItemRequest(2L, 1, null, null, List.of())), null);
+            PaymentMethod.CASH, List.of(new OrderItemRequest(2L, 1, null, null, List.of())), null, null, null, null);
         OrderResponse res = orderService.createOrder(2L, req, "dup-key-1");
 
         assertEquals(99L, res.id());
@@ -127,7 +139,7 @@ class OrderServiceTest {
         CreateOrderRequest req = new CreateOrderRequest(
             PaymentMethod.CASH,
             List.of(new OrderItemRequest(2L, 2, null, 10L, List.of(20L))),
-            null
+            null, null, null, null
         );
         OrderResponse res = orderService.createOrder(2L, req, null);
 
@@ -155,7 +167,7 @@ class OrderServiceTest {
         CreateOrderRequest req = new CreateOrderRequest(
             PaymentMethod.CASH,
             List.of(new OrderItemRequest(2L, 1, null, null, List.of())),
-            null
+            null, null, null, null
         );
 
         assertThrows(BadRequestException.class, () -> orderService.createOrder(2L, req, null));
@@ -170,6 +182,105 @@ class OrderServiceTest {
         when(shiftRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(openShift));
 
         assertThrows(ConflictException.class, () -> orderService.cancelOrder(10L, 2L));
+        verify(orderRepository, never()).save(any());
+    }
+
+    @Test
+    void createOrder_shouldApplyPercentDiscountAndStoreGrossSubtotal() {
+        when(userRepository.findById(2L)).thenReturn(Optional.of(staff));
+        when(shiftRepository.findIdsByStatus(ShiftStatus.OPEN)).thenReturn(List.of(1L));
+        when(shiftRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(openShift));
+        when(drinkRepository.findAllByIdInWithCategory(any())).thenReturn(List.of(milkCoffee));
+        when(drinkSizeRepository.findActiveByDrinkIdIn(any())).thenReturn(List.of());
+        when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        CreateOrderRequest req = new CreateOrderRequest(
+            PaymentMethod.CASH,
+            List.of(new OrderItemRequest(2L, 2, null, null, List.of())),
+            null,
+            SalesChannel.TAKEAWAY,
+            DiscountType.PERCENT,
+            new BigDecimal("10")
+        );
+        OrderResponse res = orderService.createOrder(2L, req, null);
+
+        assertEquals(SalesChannel.TAKEAWAY, res.salesChannel());
+        assertEquals(0, new BigDecimal("50000").compareTo(res.subtotalAmount()));
+        assertEquals(0, new BigDecimal("5000").compareTo(res.discountAmount()));
+        assertEquals(0, new BigDecimal("45000").compareTo(res.totalAmount()));
+    }
+
+    @Test
+    void createOrder_shouldApplyFixedDiscountWithAppChannel() {
+        when(userRepository.findById(2L)).thenReturn(Optional.of(staff));
+        when(shiftRepository.findIdsByStatus(ShiftStatus.OPEN)).thenReturn(List.of(1L));
+        when(shiftRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(openShift));
+        when(drinkRepository.findAllByIdInWithCategory(any())).thenReturn(List.of(milkCoffee));
+        when(drinkSizeRepository.findActiveByDrinkIdIn(any())).thenReturn(List.of());
+        when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        CreateOrderRequest req = new CreateOrderRequest(
+            PaymentMethod.TRANSFER,
+            List.of(new OrderItemRequest(2L, 2, null, null, List.of())),
+            "Voucher App",
+            SalesChannel.APP,
+            DiscountType.FIXED,
+            new BigDecimal("15000")
+        );
+        OrderResponse res = orderService.createOrder(2L, req, null);
+
+        assertEquals(SalesChannel.APP, res.salesChannel());
+        assertEquals(0, new BigDecimal("50000").compareTo(res.subtotalAmount()));
+        assertEquals(0, new BigDecimal("15000").compareTo(res.discountAmount()));
+        assertEquals(0, new BigDecimal("35000").compareTo(res.totalAmount()));
+    }
+
+    @Test
+    void createOrder_shouldAllowHundredPercentDiscountWithZeroTotal() {
+        when(userRepository.findById(2L)).thenReturn(Optional.of(staff));
+        when(shiftRepository.findIdsByStatus(ShiftStatus.OPEN)).thenReturn(List.of(1L));
+        when(shiftRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(openShift));
+        when(drinkRepository.findAllByIdInWithCategory(any())).thenReturn(List.of(milkCoffee));
+        when(drinkSizeRepository.findActiveByDrinkIdIn(any())).thenReturn(List.of());
+        when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        CreateOrderRequest req = new CreateOrderRequest(
+            PaymentMethod.CASH,
+            List.of(new OrderItemRequest(2L, 1, null, null, List.of())),
+            "Mời khách",
+            SalesChannel.DINE_IN,
+            DiscountType.PERCENT,
+            new BigDecimal("100")
+        );
+        OrderResponse res = orderService.createOrder(2L, req, null);
+
+        assertEquals(0, new BigDecimal("25000").compareTo(res.discountAmount()));
+        assertEquals(0, BigDecimal.ZERO.compareTo(res.totalAmount()));
+    }
+
+    @Test
+    void createOrder_shouldRejectInvalidDiscounts() {
+        when(userRepository.findById(2L)).thenReturn(Optional.of(staff));
+        when(shiftRepository.findIdsByStatus(ShiftStatus.OPEN)).thenReturn(List.of(1L));
+        when(shiftRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(openShift));
+        when(drinkRepository.findAllByIdInWithCategory(any())).thenReturn(List.of(milkCoffee));
+        when(drinkSizeRepository.findActiveByDrinkIdIn(any())).thenReturn(List.of());
+
+        List<OrderItemRequest> items = List.of(new OrderItemRequest(2L, 1, null, null, List.of()));
+
+        assertThrows(BadRequestException.class, () -> orderService.createOrder(
+            2L, new CreateOrderRequest(PaymentMethod.CASH, items, null, null, DiscountType.PERCENT,
+                new BigDecimal("105")), null));
+        assertThrows(BadRequestException.class, () -> orderService.createOrder(
+            2L, new CreateOrderRequest(PaymentMethod.CASH, items, null, null, DiscountType.FIXED,
+                new BigDecimal("30000")), null));
+        assertThrows(BadRequestException.class, () -> orderService.createOrder(
+            2L, new CreateOrderRequest(PaymentMethod.CASH, items, null, null, null,
+                new BigDecimal("5000")), null));
+        assertThrows(BadRequestException.class, () -> orderService.createOrder(
+            2L, new CreateOrderRequest(PaymentMethod.CASH, items, null, null, DiscountType.FIXED,
+                null), null));
+
         verify(orderRepository, never()).save(any());
     }
 }

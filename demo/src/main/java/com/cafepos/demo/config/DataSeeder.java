@@ -1,25 +1,22 @@
 package com.cafepos.demo.config;
 
+import com.cafepos.demo.category.entity.Category;
+import com.cafepos.demo.category.repository.CategoryRepository;
+import com.cafepos.demo.drink.entity.Drink;
+import com.cafepos.demo.drink.repository.DrinkRepository;
+import com.cafepos.demo.drinksize.entity.DrinkSize;
+import com.cafepos.demo.drinksize.repository.DrinkSizeRepository;
+import com.cafepos.demo.shift.entity.ShiftType;
+import com.cafepos.demo.topping.entity.Topping;
+import com.cafepos.demo.topping.repository.ToppingRepository;
+import com.cafepos.demo.user.entity.Role;
+import com.cafepos.demo.user.entity.User;
+import com.cafepos.demo.user.repository.UserRepository;
 import java.math.BigDecimal;
 import java.util.List;
-
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
-
-import com.cafepos.demo.entity.Category;
-import com.cafepos.demo.entity.Drink;
-import com.cafepos.demo.entity.DrinkSize;
-import com.cafepos.demo.entity.Role;
-import com.cafepos.demo.entity.ShiftType;
-import com.cafepos.demo.entity.Topping;
-import com.cafepos.demo.entity.User;
-import com.cafepos.demo.repository.CategoryRepository;
-import com.cafepos.demo.repository.DrinkRepository;
-import com.cafepos.demo.repository.DrinkSizeRepository;
-import com.cafepos.demo.repository.ToppingRepository;
-import com.cafepos.demo.repository.UserRepository;
-
 
 @Component
 public class DataSeeder implements CommandLineRunner {

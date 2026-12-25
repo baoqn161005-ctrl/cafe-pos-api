@@ -1,44 +1,54 @@
 package com.cafepos;
 
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-
+import com.cafepos.demo.DemoApplication;
+import com.cafepos.demo.category.entity.Category;
+import com.cafepos.demo.category.repository.CategoryRepository;
+import com.cafepos.demo.drink.entity.Drink;
+import com.cafepos.demo.drink.repository.DrinkRepository;
+import com.cafepos.demo.drinksize.entity.DrinkSize;
+import com.cafepos.demo.drinksize.repository.DrinkSizeRepository;
+import com.cafepos.demo.order.OrderService;
+import com.cafepos.demo.order.dto.CreateOrderRequest;
+import com.cafepos.demo.order.dto.OrderItemRequest;
+import com.cafepos.demo.order.dto.OrderResponse;
+import com.cafepos.demo.order.entity.Order;
+import com.cafepos.demo.order.entity.OrderItem;
+import com.cafepos.demo.order.entity.OrderItemTopping;
+import com.cafepos.demo.order.entity.OrderStatus;
+import com.cafepos.demo.order.entity.PaymentMethod;
+import com.cafepos.demo.order.repository.OrderRepository;
+import com.cafepos.demo.shift.ShiftService;
+import com.cafepos.demo.shift.dto.CloseShiftRequest;
+import com.cafepos.demo.shift.dto.ShiftReportResponse;
+import com.cafepos.demo.shift.entity.Shift;
+import com.cafepos.demo.shift.entity.ShiftStatus;
+import com.cafepos.demo.shift.entity.ShiftType;
+import com.cafepos.demo.shift.repository.ShiftRepository;
+import com.cafepos.demo.topping.entity.Topping;
+import com.cafepos.demo.topping.repository.ToppingRepository;
+import com.cafepos.demo.user.entity.Role;
+import com.cafepos.demo.user.entity.User;
+import com.cafepos.demo.user.repository.UserRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.TimeZone;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.TimeZone;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
 import static org.junit.jupiter.api.Assertions.*;
-
-import com.cafepos.demo.DemoApplication;
-import com.cafepos.demo.dto.CloseShiftRequest;
-import com.cafepos.demo.dto.CreateOrderRequest;
-import com.cafepos.demo.dto.OrderItemRequest;
-import com.cafepos.demo.dto.OrderResponse;
-import com.cafepos.demo.dto.ShiftReportResponse;
-import com.cafepos.demo.entity.*;
-import com.cafepos.demo.repository.CategoryRepository;
-import com.cafepos.demo.repository.DrinkRepository;
-import com.cafepos.demo.repository.DrinkSizeRepository;
-import com.cafepos.demo.repository.OrderRepository;
-import com.cafepos.demo.repository.ShiftRepository;
-import com.cafepos.demo.repository.ToppingRepository;
-import com.cafepos.demo.repository.UserRepository;
-import com.cafepos.demo.service.OrderService;
-import com.cafepos.demo.service.ShiftService;
 
 @SpringBootTest(classes = DemoApplication.class)
 class OrderConcurrencyTest {
@@ -118,7 +128,8 @@ class OrderConcurrencyTest {
         List<Throwable> errors = Collections.synchronizedList(new ArrayList<>());
 
         CreateOrderRequest req = new CreateOrderRequest(
-            PaymentMethod.CASH, List.of(new OrderItemRequest(testDrinkId, 1, null, null, List.of())), null);
+            PaymentMethod.CASH, List.of(new OrderItemRequest(testDrinkId, 1, null, null, List.of())), null,
+            null, null, null);
 
         for (int i = 0; i < threads; i++) {
             executor.submit(() -> {
@@ -149,7 +160,8 @@ class OrderConcurrencyTest {
     @Test
     void priceChangeMidShift_shouldKeepOldBillSnapshotAndSplitReportRows() {
         CreateOrderRequest req = new CreateOrderRequest(
-            PaymentMethod.CASH, List.of(new OrderItemRequest(testDrinkId, 2, null, null, List.of())), null);
+            PaymentMethod.CASH, List.of(new OrderItemRequest(testDrinkId, 2, null, null, List.of())), null,
+            null, null, null);
         OrderResponse first = orderService.createOrder(testUserId, req, null);
 
         Drink drink = drinkRepository.findById(testDrinkId).orElseThrow();
@@ -157,7 +169,8 @@ class OrderConcurrencyTest {
         drinkRepository.save(drink);
 
         CreateOrderRequest req2 = new CreateOrderRequest(
-            PaymentMethod.TRANSFER, List.of(new OrderItemRequest(testDrinkId, 1, null, null, List.of())), null);
+            PaymentMethod.TRANSFER, List.of(new OrderItemRequest(testDrinkId, 1, null, null, List.of())), null,
+            null, null, null);
         OrderResponse second = orderService.createOrder(testUserId, req2, null);
 
         assertEquals(0, new BigDecimal("50000").compareTo(first.totalAmount()));
@@ -183,7 +196,7 @@ class OrderConcurrencyTest {
             OrderResponse first = orderService.createOrder(
                 testUserId,
                 new CreateOrderRequest(PaymentMethod.CASH, List.of(new OrderItemRequest(
-                    testDrinkId, 1, null, sizeL.getId(), List.of(topping.getId()))), null),
+                    testDrinkId, 1, null, sizeL.getId(), List.of(topping.getId()))), null, null, null, null),
                 null
             );
 
@@ -195,7 +208,7 @@ class OrderConcurrencyTest {
             OrderResponse second = orderService.createOrder(
                 testUserId,
                 new CreateOrderRequest(PaymentMethod.TRANSFER, List.of(new OrderItemRequest(
-                    testDrinkId, 1, null, sizeL.getId(), List.of(topping.getId()))), null),
+                    testDrinkId, 1, null, sizeL.getId(), List.of(topping.getId()))), null, null, null, null),
                 null
             );
 

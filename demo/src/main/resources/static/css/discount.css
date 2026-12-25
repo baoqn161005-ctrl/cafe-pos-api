@@ -1,0 +1,72 @@
+.channel-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.channel-btn {
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--text);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.channel-btn.active {
+  background: #0f766e;
+  border-color: #0f766e;
+  color: #fff;
+}
+.discount-box {
+  background: #f9fafb;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  margin-bottom: 10px;
+}
+.discount-type-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.discount-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.discount-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.discount-err {
+  font-size: 11px;
+  color: #dc2626;
+  margin-top: 6px;
+  font-weight: 600;
+}
+.totals-breakdown {
+  border-top: 1px solid var(--border);
+  margin-top: 10px;
+  padding-top: 8px;
+  font-size: 13px;
+}
+.totals-breakdown .row {
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 0;
+}
+.discount-val { color: #dc2626; font-weight: 600; }
+.channel-tag {
+  display: inline-block;
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #f3f4f6;
+  color: #374151;
+  font-weight: 600;
+}

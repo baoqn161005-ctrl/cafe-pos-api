@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/css/pos.css">
   <link rel="stylesheet" href="/css/shift.css">
   <link rel="stylesheet" href="/css/picker.css">
+  <link rel="stylesheet" href="/css/discount.css">
 </head>
 <body>
   <header class="topbar">
@@ -44,6 +45,26 @@
       <section class="card">
         <h3 style="margin:0 0 8px">Đơn hàng hiện tại</h3>
         <div id="cartList"></div>
+        <div class="channel-tabs">
+          <button type="button" class="channel-btn active" data-channel="DINE_IN">T&#7841;i qu&#225;n</button>
+          <button type="button" class="channel-btn" data-channel="TAKEAWAY">Mang &#273;i</button>
+          <button type="button" class="channel-btn" data-channel="APP">App giao</button>
+        </div>
+        <div class="discount-box">
+          <div class="discount-type-row">
+            <button type="button" class="btn btn-primary btn-sm" style="justify-content:center" data-disc-type="">Kh&#244;ng gi&#7843;m</button>
+            <button type="button" class="btn btn-outline btn-sm" style="justify-content:center" data-disc-type="PERCENT">Gi&#7843;m %</button>
+            <button type="button" class="btn btn-outline btn-sm" style="justify-content:center" data-disc-type="FIXED">Gi&#7843;m ti&#7873;n</button>
+          </div>
+          <div id="discountInputWrap" class="hidden">
+            <div class="discount-input-row">
+              <input id="discountValueInput" type="number" min="0">
+              <strong id="discountUnitLabel" style="min-width:18px">%</strong>
+            </div>
+            <div id="discountPresets" class="discount-presets"></div>
+          </div>
+          <div id="discountError" class="discount-err hidden"></div>
+        </div>
         <div class="pay-methods">
           <button type="button" id="payCash" class="btn btn-primary btn-sm" style="justify-content:center">Tiền mặt</button>
           <button type="button" id="payTransfer" class="btn btn-outline btn-sm" style="justify-content:center">Chuyển khoản (QR)</button>
@@ -65,9 +86,13 @@
             <span id="cashChangeValue">0đ</span>
           </div>
         </div>
-        <div class="total-row">
-          <span>Tổng cộng</span>
-          <span id="cartTotal">0đ</span>
+        <div class="totals-breakdown">
+          <div class="row"><span>T&#7841;m t&#237;nh</span><span id="cartSubtotal">0&#273;</span></div>
+          <div id="cartDiscountRow" class="row hidden"><span>Gi&#7843;m gi&#225;</span><span id="cartDiscountValue" class="discount-val">-0&#273;</span></div>
+        </div>
+        <div class="total-row" style="margin-top:6px;padding-top:6px">
+          <span>Th&#7921;c thu</span>
+          <span id="cartTotal">0&#273;</span>
         </div>
         <button id="checkoutBtn" class="btn btn-primary btn-block" disabled>Thanh toán & In hóa đơn</button>
       </section>
@@ -210,6 +235,7 @@
   <script src="/js/payment/vietqr-config.js"></script>
   <script src="/js/payment/vietqr-payload.js"></script>
   <script src="/js/pos/state.js"></script>
+  <script src="/js/pos/discount.js"></script>
   <script src="/js/pos/menu-cart.js"></script>
   <script src="/js/pos/drink-picker.js"></script>
   <script src="/js/pos/payment.js"></script>

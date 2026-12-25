@@ -1,18 +1,37 @@
 package com.cafepos;
 
+import com.cafepos.demo.exception.ConflictException;
+import com.cafepos.demo.order.entity.Order;
+import com.cafepos.demo.order.entity.OrderStatus;
+import com.cafepos.demo.order.entity.PaymentMethod;
+import com.cafepos.demo.order.entity.DiscountType;
+import com.cafepos.demo.order.entity.SalesChannel;
+import com.cafepos.demo.order.repository.OrderItemRepository;
+import com.cafepos.demo.order.repository.OrderItemToppingRepository;
+import com.cafepos.demo.order.repository.OrderRepository;
+import com.cafepos.demo.shift.ShiftService;
+import com.cafepos.demo.shift.dto.CloseShiftRequest;
+import com.cafepos.demo.shift.dto.OpenShiftRequest;
+import com.cafepos.demo.shift.dto.ShiftReportResponse;
+import com.cafepos.demo.shift.dto.ShiftResponse;
+import com.cafepos.demo.shift.entity.Shift;
+import com.cafepos.demo.shift.entity.ShiftStatus;
+import com.cafepos.demo.shift.entity.ShiftType;
+import com.cafepos.demo.shift.repository.ShiftRepository;
+import com.cafepos.demo.user.entity.Role;
+import com.cafepos.demo.user.entity.User;
+import com.cafepos.demo.user.repository.UserRepository;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
-
-import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.time.ZoneId;
-import java.util.List;
-import java.util.Optional;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -20,26 +39,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-
-import com.cafepos.demo.dto.CloseShiftRequest;
-import com.cafepos.demo.dto.ShiftReportResponse;
-import com.cafepos.demo.dto.OpenShiftRequest;
-import com.cafepos.demo.dto.ShiftResponse;
-import com.cafepos.demo.entity.Order;
-import com.cafepos.demo.entity.OrderStatus;
-import com.cafepos.demo.entity.PaymentMethod;
-import com.cafepos.demo.entity.Role;
-import com.cafepos.demo.entity.Shift;
-import com.cafepos.demo.entity.ShiftStatus;
-import com.cafepos.demo.entity.ShiftType;
-import com.cafepos.demo.entity.User;
-import com.cafepos.demo.exception.ConflictException;
-import com.cafepos.demo.repository.OrderItemRepository;
-import com.cafepos.demo.repository.OrderItemToppingRepository;
-import com.cafepos.demo.repository.OrderRepository;
-import com.cafepos.demo.repository.ShiftRepository;
-import com.cafepos.demo.repository.UserRepository;
-import com.cafepos.demo.service.ShiftService;
 
 @ExtendWith(MockitoExtension.class)
 class ShiftServiceTest {
@@ -67,17 +66,30 @@ class ShiftServiceTest {
         Order paidCash = new Order();
         paidCash.setStatus(OrderStatus.PAID);
         paidCash.setPaymentMethod(PaymentMethod.CASH);
+        paidCash.setSalesChannel(SalesChannel.DINE_IN);
+        paidCash.setSubtotalAmount(new BigDecimal("90000"));
+        paidCash.setDiscountType(DiscountType.FIXED);
+        paidCash.setDiscountValue(new BigDecimal("10000"));
+        paidCash.setDiscountAmount(new BigDecimal("10000"));
         paidCash.setTotalAmount(new BigDecimal("80000"));
 
         Order paidTransfer = new Order();
         paidTransfer.setStatus(OrderStatus.PAID);
         paidTransfer.setPaymentMethod(PaymentMethod.TRANSFER);
+        paidTransfer.setSalesChannel(SalesChannel.APP);
+        paidTransfer.setSubtotalAmount(new BigDecimal("35000"));
+        paidTransfer.setDiscountAmount(BigDecimal.ZERO);
         paidTransfer.setTotalAmount(new BigDecimal("35000"));
 
         Order cancelledCash = new Order();
         cancelledCash.setStatus(OrderStatus.CANCELLED);
         cancelledCash.setPaymentMethod(PaymentMethod.CASH);
-        cancelledCash.setTotalAmount(new BigDecimal("50000"));
+        cancelledCash.setSalesChannel(SalesChannel.TAKEAWAY);
+        cancelledCash.setSubtotalAmount(new BigDecimal("50000"));
+        cancelledCash.setDiscountType(DiscountType.FIXED);
+        cancelledCash.setDiscountValue(new BigDecimal("10000"));
+        cancelledCash.setDiscountAmount(new BigDecimal("10000"));
+        cancelledCash.setTotalAmount(new BigDecimal("40000"));
 
         when(userRepository.findById(2L)).thenReturn(Optional.of(staff));
         when(shiftRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(shift));
@@ -89,7 +101,7 @@ class ShiftServiceTest {
             projection(8L, "Tra dao cam sa", "M", new BigDecimal("25000"), 1L, new BigDecimal("25000"))
         ));
         when(orderItemToppingRepository.summarizeToppingSalesByShift(1L, OrderStatus.PAID)).thenReturn(List.of(
-            toppingProjection(1L, "Tran chau den", new BigDecimal("5000"), 2L, new BigDecimal("10000"))
+            toppingProjection(1L, "Tran chau den", new BigDecimal("5000"), 4L, new BigDecimal("20000"))
         ));
         return shift;
     }
@@ -110,12 +122,17 @@ class ShiftServiceTest {
         assertEquals(0, new BigDecimal("280000").compareTo(report.shift().expectedCash()));
         assertEquals(0, BigDecimal.ZERO.compareTo(report.shift().cashDiff()));
         assertEquals(4L, report.totalCups());
-        assertEquals(2L, report.totalToppings());
+        assertEquals(4L, report.totalToppings());
         assertEquals(3, report.drinkSummaries().size());
         assertEquals(1, report.toppingSummaries().size());
         assertEquals(0, new BigDecimal("105000").compareTo(report.drinkSummaries().stream()
             .map(summary -> summary.totalAmount()).reduce(BigDecimal.ZERO, BigDecimal::add)));
-        assertEquals(0, new BigDecimal("10000").compareTo(report.toppingSummaries().get(0).totalAmount()));
+        assertEquals(0, new BigDecimal("20000").compareTo(report.toppingSummaries().get(0).totalAmount()));
+        assertEquals(0, new BigDecimal("125000").compareTo(report.subtotalRevenue()));
+        assertEquals(0, new BigDecimal("10000").compareTo(report.totalDiscount()));
+        assertEquals(2, report.channelSummaries().size());
+        assertEquals(SalesChannel.DINE_IN, report.channelSummaries().get(0).salesChannel());
+        assertEquals(SalesChannel.APP, report.channelSummaries().get(1).salesChannel());
     }
 
     @Test

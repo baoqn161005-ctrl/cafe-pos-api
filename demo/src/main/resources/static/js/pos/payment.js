@@ -18,7 +18,7 @@ function openVietQrModal() {
   if (!pendingTransferRef) {
     pendingTransferRef = 'CF' + String(Date.now()).slice(-6);
   }
-  const total = getCartTotal();
+  const total = getCartNetTotal();
   try {
     const payload = buildVietQrPayload({
       bankBin: cfg.bankBin,
@@ -47,12 +47,21 @@ function copyQrMemo() {
 async function handleCheckoutClick() {
   if (cart.length === 0 || !canOperateShift()) return;
 
-  if (paymentMethod === 'TRANSFER') {
-    openVietQrModal();
+  const discountError = getDiscountCalculation().error;
+  if (discountError) {
+    showToast(discountError, 'warn');
     return;
   }
 
-  const total = getCartTotal();
+  const total = getCartNetTotal();
+  if (paymentMethod === 'TRANSFER') {
+    if (total === 0) {
+      await submitOrder('Gi\u1ea3m 100%', null);
+    } else {
+      openVietQrModal();
+    }
+    return;
+  }
   const rawCash = document.getElementById('cashReceived').value.trim();
   let cashMeta = null;
   if (rawCash) {
@@ -68,6 +77,11 @@ async function handleCheckoutClick() {
 }
 
 async function submitOrder(orderNote, cashMeta) {
+  const discountError = getDiscountCalculation().error;
+  if (discountError) {
+    showToast(discountError, 'warn');
+    return;
+  }
   if (isSubmitting) return;
   isSubmitting = true;
   const checkoutBtn = document.getElementById('checkoutBtn');
@@ -84,10 +98,12 @@ async function submitOrder(orderNote, cashMeta) {
       body: JSON.stringify({
         paymentMethod,
         note: orderNote || null,
+        ...getOrderDiscountPayload(),
         items: cart.map(i => ({ drinkId: i.drinkId, quantity: i.quantity, note: i.note || null, sizeId: i.sizeId ?? null, toppingIds: i.toppingIds || [] }))
       })
     });
     cart = [];
+    resetOrderDiscountState();
     resetCheckoutState();
     document.getElementById('qrModal').classList.add('hidden');
     document.getElementById('cashReceived').value = '';

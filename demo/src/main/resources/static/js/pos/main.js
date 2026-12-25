@@ -45,7 +45,7 @@ async function loadOrders(shiftId) {
       : '';
     return `
       <tr>
-        <td><strong>${escapeHtml(o.orderCode)}</strong></td>
+        <td><strong>${escapeHtml(o.orderCode)}</strong> <span class="channel-tag">${escapeHtml(channelLabel(o.salesChannel))}</span></td>
         <td>${escapeHtml(formatDateTime(o.createdAt))}</td>
         <td>${escapeHtml(paymentLabel(o.paymentMethod))}</td>
         <td>${summary}</td>

@@ -67,7 +67,7 @@ function toggleQuickNote(idx, tag) {
 }
 
 function setCashExact() {
-  document.getElementById('cashReceived').value = getCartTotal();
+  document.getElementById('cashReceived').value = getCartNetTotal();
   updateCashChangeUI();
 }
 
@@ -82,7 +82,7 @@ function updateCashChangeUI() {
   const label = document.getElementById('cashChangeLabel');
   const val = document.getElementById('cashChangeValue');
 
-  const total = getCartTotal();
+  const total = getCartNetTotal();
   const showBox = paymentMethod === 'CASH' && total > 0;
   box.classList.toggle('hidden', !showBox);
   if (!showBox) return;
@@ -108,10 +108,9 @@ function renderCart() {
   const wrap = document.getElementById('cartList');
   if (cart.length === 0) {
     wrap.innerHTML = '<div style="color:#6b7280;padding:12px 0;font-size:14px">Chọn món bên trái để tạo đơn</div>';
-    document.getElementById('cartTotal').textContent = '0đ';
     document.getElementById('cashReceived').value = '';
     document.getElementById('checkoutBtn').disabled = true;
-    updateCashChangeUI();
+    updateOrderTotalsUI();
     return;
   }
 
@@ -143,7 +142,6 @@ function renderCart() {
     `;
   }).join('');
 
-  document.getElementById('cartTotal').textContent = formatVnd(getCartTotal());
   document.getElementById('checkoutBtn').disabled = !canOperateShift();
-  updateCashChangeUI();
+  updateOrderTotalsUI();
 }
