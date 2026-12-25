@@ -23,7 +23,7 @@ public class User {
     @Column(nullable = false, unique = true, length = 50)
     private String username;
 
-    @Column(name = "full_name", nullable = false, length = 100)
+    @Column(name = "full_name", nullable = false, length = 150)
     private String fullName;
 
     @Column(name = "password_hash", nullable = false)
@@ -40,6 +40,9 @@ public class User {
 
     @Column(name = "is_active", nullable = false)
     private boolean active = true;
+
+    @Column(name = "token_version", nullable = false)
+    private int tokenVersion = 0;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -61,11 +64,21 @@ public class User {
 
     public Long getId() { return id; }
     public String getUsername() { return username; }
+    public void setUsername(String username) { this.username = username; }
     public String getFullName() { return fullName; }
+    public void setFullName(String fullName) { this.fullName = fullName; }
     public String getPasswordHash() { return passwordHash; }
+    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
     public Role getRole() { return role; }
+    public void setRole(Role role) { this.role = role; }
     public ShiftType getAssignedShift() { return assignedShift; }
+    public void setAssignedShift(ShiftType assignedShift) { this.assignedShift = assignedShift; }
+    public ShiftType getDefaultShiftType() { return assignedShift; }
+    public void setDefaultShiftType(ShiftType defaultShiftType) { this.assignedShift = defaultShiftType; }
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
+    public int getTokenVersion() { return tokenVersion; }
+    public void setTokenVersion(int tokenVersion) { this.tokenVersion = tokenVersion; }
+    public void bumpTokenVersion() { this.tokenVersion += 1; }
     public Instant getCreatedAt() { return createdAt; }
 }

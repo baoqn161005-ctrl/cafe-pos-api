@@ -1,5 +1,7 @@
 package com.cafepos.demo.drinksize;
 
+import com.cafepos.demo.audit.AuditLogService;
+import com.cafepos.demo.audit.entity.AuditAction;
 import com.cafepos.demo.drink.entity.Drink;
 import com.cafepos.demo.drink.repository.DrinkRepository;
 import com.cafepos.demo.drinksize.dto.DrinkSizeRequest;
@@ -20,10 +22,15 @@ public class DrinkSizeService {
 
     private final DrinkSizeRepository drinkSizeRepository;
     private final DrinkRepository drinkRepository;
+    private final AuditLogService auditLogService;
 
-    public DrinkSizeService(DrinkSizeRepository drinkSizeRepository, DrinkRepository drinkRepository) {
+    public DrinkSizeService(
+            DrinkSizeRepository drinkSizeRepository,
+            DrinkRepository drinkRepository,
+            AuditLogService auditLogService) {
         this.drinkSizeRepository = drinkSizeRepository;
         this.drinkRepository = drinkRepository;
+        this.auditLogService = auditLogService;
     }
 
     @Transactional(readOnly = true)
@@ -51,6 +58,15 @@ public class DrinkSizeService {
         }
         int order = req.sortOrder() != null ? req.sortOrder() : 0;
         DrinkSize saved = drinkSizeRepository.save(new DrinkSize(drink, name, req.price(), order, true));
+        auditLogService.recordCurrentActor(
+            AuditAction.DRINK_SIZE_CREATE,
+            "DRINK_SIZE",
+            saved.getId(),
+            drink.getName() + " - " + saved.getName(),
+            null,
+            AuditLogService.snapshot("name", saved.getName(), "price", saved.getPrice(), "sortOrder", saved.getSortOrder(), "active", saved.isActive()),
+            "Thêm size " + saved.getName() + " cho " + drink.getName() + " (" + saved.getPrice() + "₫)"
+        );
         return DrinkSizeResponse.from(saved);
     }
 
@@ -58,6 +74,9 @@ public class DrinkSizeService {
     public DrinkSizeResponse update(Long id, UpdateDrinkSizeRequest req) {
         DrinkSize size = drinkSizeRepository.findByIdWithDrink(id)
             .orElseThrow(() -> new NotFoundException("Không tìm thấy size id: " + id));
+        var oldSnapshot = AuditLogService.snapshot(
+            "name", size.getName(), "price", size.getPrice(), "sortOrder", size.getSortOrder(), "active", size.isActive());
+        var oldPrice = size.getPrice();
         if (req.name() != null) {
             String name = req.name().trim();
             if (name.isEmpty()) throw new BadRequestException("Tên size không được để trống");
@@ -69,6 +88,16 @@ public class DrinkSizeService {
         if (req.price() != null) size.setPrice(req.price());
         if (req.sortOrder() != null) size.setSortOrder(req.sortOrder());
         if (req.active() != null) size.setActive(req.active());
-        return DrinkSizeResponse.from(drinkSizeRepository.save(size));
+        DrinkSize saved = drinkSizeRepository.save(size);
+        auditLogService.recordCurrentActor(
+            AuditAction.DRINK_SIZE_UPDATE,
+            "DRINK_SIZE",
+            saved.getId(),
+            saved.getDrink().getName() + " - " + saved.getName(),
+            oldSnapshot,
+            AuditLogService.snapshot("name", saved.getName(), "price", saved.getPrice(), "sortOrder", saved.getSortOrder(), "active", saved.isActive()),
+            "Cập nhật size " + saved.getName() + " (" + saved.getDrink().getName() + "): " + oldPrice + "₫ -> " + saved.getPrice() + "₫"
+        );
+        return DrinkSizeResponse.from(saved);
     }
 }

@@ -1,5 +1,7 @@
 package com.cafepos.demo.category;
 
+import com.cafepos.demo.audit.AuditLogService;
+import com.cafepos.demo.audit.entity.AuditAction;
 import com.cafepos.demo.category.dto.CategoryResponse;
 import com.cafepos.demo.category.dto.CreateCategoryRequest;
 import com.cafepos.demo.category.dto.UpdateCategoryRequest;
@@ -15,9 +17,11 @@ import org.springframework.web.server.ResponseStatusException;
 public class CategoryService {
 
     private final CategoryRepository categoryRepository;
+    private final AuditLogService auditLogService;
 
-    public CategoryService(CategoryRepository categoryRepository) {
+    public CategoryService(CategoryRepository categoryRepository, AuditLogService auditLogService) {
         this.categoryRepository = categoryRepository;
+        this.auditLogService = auditLogService;
     }
 
     @Transactional
@@ -27,7 +31,13 @@ public class CategoryService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Nhóm món đã tồn tại: " + name);
         }
         int order = req.displayOrder() != null ? req.displayOrder() : 0;
-        return CategoryResponse.from(categoryRepository.save(new Category(name, order)));
+        Category saved = categoryRepository.save(new Category(name, order));
+        auditLogService.recordCurrentActor(
+            AuditAction.CATEGORY_CREATE, "CATEGORY", saved.getId(), saved.getName(), null,
+            AuditLogService.snapshot("name", saved.getName(), "displayOrder", saved.getDisplayOrder(), "active", saved.isActive()),
+            "Thêm nhóm món " + saved.getName()
+        );
+        return CategoryResponse.from(saved);
     }
 
     @Transactional(readOnly = true)
@@ -46,6 +56,8 @@ public class CategoryService {
     @Transactional
     public CategoryResponse update(Long id, UpdateCategoryRequest req) {
         Category category = findOrThrow(id);
+        var oldSnapshot = AuditLogService.snapshot(
+            "name", category.getName(), "displayOrder", category.getDisplayOrder(), "active", category.isActive());
 
         if (req.name() != null && !req.name().isBlank()) {
             String trimmed = req.name().trim();
@@ -61,7 +73,13 @@ public class CategoryService {
             category.setActive(req.active());
         }
 
-        return CategoryResponse.from(categoryRepository.save(category));
+        Category saved = categoryRepository.save(category);
+        auditLogService.recordCurrentActor(
+            AuditAction.CATEGORY_UPDATE, "CATEGORY", saved.getId(), saved.getName(), oldSnapshot,
+            AuditLogService.snapshot("name", saved.getName(), "displayOrder", saved.getDisplayOrder(), "active", saved.isActive()),
+            "Cập nhật nhóm món " + saved.getName()
+        );
+        return CategoryResponse.from(saved);
     }
 
     private Category findOrThrow(Long id) {

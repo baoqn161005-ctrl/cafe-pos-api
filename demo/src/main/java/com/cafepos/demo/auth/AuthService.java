@@ -31,13 +31,13 @@ public class AuthService {
     public AuthResponse login(LoginRequest req) {
         String username = req.username().trim().toLowerCase();
         User user = userRepository.findByUsernameIgnoreCase(username)
-            .orElseThrow(() -> new UnauthorizedException("Tên đăng nhập hoặc mật khẩu không đúng"));
+            .orElseThrow(() -> new UnauthorizedException("Sai tên đăng nhập hoặc mật khẩu"));
 
-        if (!user.isActive()) {
-            throw new ForbiddenException("Tài khoản đã bị vô hiệu hóa");
-        }
         if (!passwordEncoder.matches(req.password(), user.getPasswordHash())) {
-            throw new UnauthorizedException("Tên đăng nhập hoặc mật khẩu không đúng");
+            throw new UnauthorizedException("Sai tên đăng nhập hoặc mật khẩu");
+        }
+        if (!user.isActive()) {
+            throw new ForbiddenException("Tài khoản đã bị khóa, vui lòng liên hệ Quản lý");
         }
 
         return new AuthResponse(

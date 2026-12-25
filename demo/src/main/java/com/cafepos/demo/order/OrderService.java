@@ -1,5 +1,7 @@
 package com.cafepos.demo.order;
 
+import com.cafepos.demo.audit.AuditLogService;
+import com.cafepos.demo.audit.entity.AuditAction;
 import com.cafepos.demo.drink.entity.Drink;
 import com.cafepos.demo.drink.repository.DrinkRepository;
 import com.cafepos.demo.drinksize.entity.DrinkSize;
@@ -51,6 +53,7 @@ public class OrderService {
 
     private static final ZoneId SHOP_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final DateTimeFormatter ORDER_DATE_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd");
+    private static final BigDecimal HIGH_DISCOUNT_AMOUNT = new BigDecimal("50000");
 
     private final OrderRepository orderRepository;
     private final ShiftRepository shiftRepository;
@@ -58,6 +61,7 @@ public class OrderService {
     private final DrinkSizeRepository drinkSizeRepository;
     private final ToppingRepository toppingRepository;
     private final UserRepository userRepository;
+    private final AuditLogService auditLogService;
 
     public OrderService(
             OrderRepository orderRepository,
@@ -65,13 +69,15 @@ public class OrderService {
             DrinkRepository drinkRepository,
             DrinkSizeRepository drinkSizeRepository,
             ToppingRepository toppingRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            AuditLogService auditLogService) {
         this.orderRepository = orderRepository;
         this.shiftRepository = shiftRepository;
         this.drinkRepository = drinkRepository;
         this.drinkSizeRepository = drinkSizeRepository;
         this.toppingRepository = toppingRepository;
         this.userRepository = userRepository;
+        this.auditLogService = auditLogService;
     }
 
     @Transactional
@@ -241,7 +247,32 @@ public class OrderService {
         order.setDiscountValue(discount.value());
         order.setDiscountAmount(discount.amount());
         order.setTotalAmount(netTotal);
-        return OrderResponse.from(orderRepository.save(order));
+        Order saved = orderRepository.save(order);
+        if (discount.amount().compareTo(BigDecimal.ZERO) > 0 && subtotalAmount.compareTo(BigDecimal.ZERO) > 0) {
+            boolean highPercent = discount.amount().multiply(BigDecimal.valueOf(100))
+                .compareTo(subtotalAmount.multiply(BigDecimal.valueOf(20))) >= 0;
+            boolean highAmount = discount.amount().compareTo(HIGH_DISCOUNT_AMOUNT) >= 0;
+            if (highPercent || highAmount) {
+                auditLogService.record(
+                    user,
+                    AuditAction.ORDER_HIGH_DISCOUNT,
+                    "ORDER",
+                    saved.getId(),
+                    saved.getOrderCode(),
+                    null,
+                    AuditLogService.snapshot(
+                        "subtotal", saved.getSubtotalAmount(),
+                        "discountType", saved.getDiscountType().name(),
+                        "discountValue", saved.getDiscountValue(),
+                        "discountAmount", saved.getDiscountAmount(),
+                        "netTotal", saved.getTotalAmount()
+                    ),
+                    "Đơn " + saved.getOrderCode() + " giảm giá cao: -" + saved.getDiscountAmount()
+                        + "₫ / " + saved.getSubtotalAmount() + "₫"
+                );
+            }
+        }
+        return OrderResponse.from(saved);
     }
 
     @Transactional(readOnly = true)
@@ -295,7 +326,18 @@ public class OrderService {
 
         order.setStatus(OrderStatus.CANCELLED);
         order.setCancelledAt(Instant.now());
-        return OrderResponse.from(orderRepository.save(order));
+        Order saved = orderRepository.save(order);
+        auditLogService.record(
+            user,
+            AuditAction.ORDER_CANCEL,
+            "ORDER",
+            saved.getId(),
+            saved.getOrderCode(),
+            AuditLogService.snapshot("status", "PAID", "totalAmount", saved.getTotalAmount()),
+            AuditLogService.snapshot("status", "CANCELLED", "reason", null),
+            "Hủy đơn " + saved.getOrderCode() + " (" + saved.getTotalAmount() + "₫)"
+        );
+        return OrderResponse.from(saved);
     }
 
     private Optional<OrderResponse> findExistingByIdempotencyKey(String key, User user) {

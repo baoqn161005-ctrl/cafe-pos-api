@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quản lý tài khoản | Cafe POS</title>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/menu.css">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left"><span class="brand">Cafe POS — Tài khoản</span><span id="userBadge" class="badge"></span></div>
+    <div class="topbar-right">
+      <a href="/pos.html" class="btn btn-ghost btn-sm">Bán hàng</a>
+      <a href="/menu.html" class="btn btn-ghost btn-sm">Quản lý menu</a>
+      <a href="/history.html" class="btn btn-ghost btn-sm">Lịch sử ca</a>
+      <a href="/reports.html" class="btn btn-ghost btn-sm">Báo cáo</a>
+      <a href="/audit.html" class="btn btn-ghost btn-sm">Audit Log</a>
+      <button onclick="logout()" class="btn btn-ghost btn-sm">Đăng xuất</button>
+    </div>
+  </header>
+  <main class="container">
+    <div id="deniedBox" class="alert hidden">Trang quản lý tài khoản chỉ dành cho Quản lý (ADMIN).</div>
+    <div id="adminWrap" class="hidden">
+      <section class="card" style="margin-bottom:16px">
+        <h3 style="margin:0 0 10px">Tạo tài khoản nhân viên</h3>
+        <form id="createUserForm" class="filters" style="margin-bottom:0">
+          <div class="field"><label for="newUsername">Username</label><input id="newUsername" required maxlength="50" pattern="[a-zA-Z0-9._-]{3,50}" placeholder="VD: ca_chieu2"></div>
+          <div class="field"><label for="newFullName">Họ tên</label><input id="newFullName" required maxlength="150" placeholder="Nguyễn Thị B"></div>
+          <div class="field"><label for="newPassword">Mật khẩu</label><input id="newPassword" type="password" minlength="6" maxlength="100" required placeholder="Tối thiểu 6 ký tự"></div>
+          <div class="field" style="min-width:110px"><label for="newRole">Vai trò</label><select id="newRole"><option value="STAFF" selected>STAFF</option><option value="ADMIN">ADMIN</option></select></div>
+          <div id="newShiftWrap" class="field" style="min-width:120px">
+            <label for="newShiftType">Ca mặc định</label>
+            <select id="newShiftType"><option value="MORNING">Ca sáng</option><option value="AFTERNOON">Ca trưa</option><option value="EVENING">Ca tối</option></select>
+          </div>
+          <button type="submit" class="btn btn-primary">Tạo tài khoản</button>
+        </form>
+        <div id="usersErr" class="alert hidden" style="margin-top:8px;margin-bottom:0"></div>
+      </section>
+      <section class="card">
+        <h3 style="margin:0 0 10px">Danh sách tài khoản</h3>
+        <div style="overflow-x:auto">
+          <table><thead><tr><th>Username</th><th>Họ tên</th><th>Vai trò</th><th>Ca mặc định</th><th>Trạng thái</th><th>JWT Ver</th><th></th></tr></thead><tbody id="usersBody"></tbody></table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div id="editUserModal" class="modal-backdrop hidden"><div class="modal" style="max-width:420px">
+    <h3 style="margin:0 0 10px">Cập nhật tài khoản</h3><input id="editUserId" type="hidden">
+    <div class="field"><label for="editFullName">Họ tên</label><input id="editFullName" type="text" maxlength="150"></div>
+    <div class="field"><label for="editRole">Vai trò</label><select id="editRole"><option value="STAFF">STAFF</option><option value="ADMIN">ADMIN</option></select></div>
+    <div id="editShiftWrap" class="field"><label for="editShiftType">Ca mặc định</label>
+      <select id="editShiftType"><option value="MORNING">Ca sáng</option><option value="AFTERNOON">Ca trưa</option><option value="EVENING">Ca tối</option></select></div>
+    <div class="modal-actions"><button id="editCancelBtn" type="button" class="btn btn-outline">Hủy</button><button id="editSaveBtn" type="button" class="btn btn-primary">Lưu thay đổi</button></div>
+  </div></div>
+  <div id="resetPwdModal" class="modal-backdrop hidden"><div class="modal" style="max-width:420px">
+    <h3 style="margin:0 0 6px">Reset mật khẩu</h3><p id="resetPwdLabel" style="font-size:13px;color:#6b7280;margin:0 0 10px"></p>
+    <input id="resetPwdUserId" type="hidden">
+    <div class="field"><label for="resetPwdInput">Mật khẩu mới</label><input id="resetPwdInput" type="password" minlength="6" maxlength="100" placeholder="Tối thiểu 6 ký tự"></div>
+    <div class="modal-actions"><button id="resetPwdCancelBtn" type="button" class="btn btn-outline">Hủy</button><button id="resetPwdConfirmBtn" type="button" class="btn btn-primary">Xác nhận reset</button></div>
+  </div></div>
+  <div id="lockUserModal" class="modal-backdrop hidden"><div class="modal" style="max-width:420px">
+    <h3 id="lockUserTitle" style="margin:0 0 6px">Xác nhận</h3><p id="lockUserWarn" style="font-size:13px;color:#6b7280;margin:0 0 10px"></p>
+    <input id="lockUserId" type="hidden"><input id="lockUserTargetActive" type="hidden">
+    <div class="field"><label for="lockReasonInput">Lý do (tùy chọn)</label><input id="lockReasonInput" type="text" maxlength="255" placeholder="VD: Nhân viên nghỉ việc / đổi ca"></div>
+    <div class="modal-actions"><button id="lockCancelBtn" type="button" class="btn btn-outline">Hủy</button><button id="lockConfirmBtn" type="button" class="btn btn-primary">Xác nhận</button></div>
+  </div></div>
+  <script src="/js/core/auth.js"></script><script src="/js/core/http.js"></script>
+  <script src="/js/core/format.js"></script><script src="/js/core/ui.js"></script>
+  <script src="/js/users/init.js"></script>
+</body>
+</html>

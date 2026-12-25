@@ -132,6 +132,8 @@ if (user) {
   if (user.role !== 'ADMIN') {
     document.getElementById('deniedBox').classList.remove('hidden');
   } else {
+    document.getElementById('usersNavLink').classList.remove('hidden');
+    document.getElementById('auditNavLink').classList.remove('hidden');
     document.getElementById('adminWrap').classList.remove('hidden');
     bindEvents();
     applyDatePreset('7d');

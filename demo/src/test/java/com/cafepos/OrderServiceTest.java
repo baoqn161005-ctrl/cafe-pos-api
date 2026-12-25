@@ -1,5 +1,6 @@
 package com.cafepos;
 
+import com.cafepos.demo.audit.AuditLogService;
 import com.cafepos.demo.category.entity.Category;
 import com.cafepos.demo.drink.entity.Drink;
 import com.cafepos.demo.drink.repository.DrinkRepository;
@@ -52,6 +53,7 @@ class OrderServiceTest {
     @Mock private DrinkSizeRepository drinkSizeRepository;
     @Mock private ToppingRepository toppingRepository;
     @Mock private UserRepository userRepository;
+    @Mock private AuditLogService auditLogService;
 
     @InjectMocks private OrderService orderService;
 

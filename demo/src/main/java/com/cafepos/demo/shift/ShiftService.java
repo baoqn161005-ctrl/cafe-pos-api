@@ -1,5 +1,7 @@
 package com.cafepos.demo.shift;
 
+import com.cafepos.demo.audit.AuditLogService;
+import com.cafepos.demo.audit.entity.AuditAction;
 import com.cafepos.demo.exception.BadRequestException;
 import com.cafepos.demo.exception.ConflictException;
 import com.cafepos.demo.exception.ForbiddenException;
@@ -48,18 +50,21 @@ public class ShiftService {
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
     private final OrderItemToppingRepository orderItemToppingRepository;
+    private final AuditLogService auditLogService;
 
     public ShiftService(
             ShiftRepository shiftRepository,
             UserRepository userRepository,
             OrderRepository orderRepository,
             OrderItemRepository orderItemRepository,
-            OrderItemToppingRepository orderItemToppingRepository) {
+            OrderItemToppingRepository orderItemToppingRepository,
+            AuditLogService auditLogService) {
         this.shiftRepository = shiftRepository;
         this.userRepository = userRepository;
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
         this.orderItemToppingRepository = orderItemToppingRepository;
+        this.auditLogService = auditLogService;
     }
 
     @Transactional
@@ -92,7 +97,25 @@ public class ShiftService {
         shift.setOpeningCash(openingCash);
         shift.setNote(trimToNull(req.note()));
 
-        return ShiftResponse.from(shiftRepository.save(shift));
+        Shift saved = shiftRepository.save(shift);
+        if (saved.getSessionNumber() >= 2) {
+            auditLogService.record(
+                user,
+                AuditAction.SHIFT_REOPEN,
+                "SHIFT",
+                saved.getId(),
+                saved.getShiftType().name() + " #" + saved.getSessionNumber(),
+                null,
+                AuditLogService.snapshot(
+                    "shiftDate", saved.getShiftDate().toString(),
+                    "shiftType", saved.getShiftType().name(),
+                    "sessionNumber", saved.getSessionNumber(),
+                    "openingCash", saved.getOpeningCash()
+                ),
+                "Mở lại " + saved.getShiftType() + " (Lần " + saved.getSessionNumber() + ") ngày " + saved.getShiftDate()
+            );
+        }
+        return ShiftResponse.from(saved);
     }
 
     @Transactional(readOnly = true)
@@ -147,7 +170,21 @@ public class ShiftService {
             shift.setNote(note);
         }
 
-        return buildReport(shiftRepository.save(shift));
+        Shift saved = shiftRepository.save(shift);
+        if (cashDiff.compareTo(BigDecimal.ZERO) != 0) {
+            auditLogService.record(
+                user,
+                AuditAction.SHIFT_CLOSE_MISMATCH,
+                "SHIFT",
+                saved.getId(),
+                saved.getShiftType().name() + " #" + saved.getSessionNumber(),
+                AuditLogService.snapshot("expectedCash", expectedCash),
+                AuditLogService.snapshot("actualCash", saved.getActualCash(), "difference", saved.getCashDiff()),
+                "Chốt ca lệch két: dự kiến " + expectedCash + "₫, thực tế " + saved.getActualCash()
+                    + "₫ (lệch " + saved.getCashDiff() + "₫)"
+            );
+        }
+        return buildReport(saved);
     }
 
     @Transactional(readOnly = true)

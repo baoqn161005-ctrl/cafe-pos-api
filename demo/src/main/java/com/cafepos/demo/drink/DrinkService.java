@@ -1,5 +1,7 @@
 package com.cafepos.demo.drink;
 
+import com.cafepos.demo.audit.AuditLogService;
+import com.cafepos.demo.audit.entity.AuditAction;
 import com.cafepos.demo.category.entity.Category;
 import com.cafepos.demo.category.repository.CategoryRepository;
 import com.cafepos.demo.drink.dto.CreateDrinkRequest;
@@ -18,10 +20,15 @@ public class DrinkService {
 
     private final DrinkRepository drinkRepository;
     private final CategoryRepository categoryRepository;
+    private final AuditLogService auditLogService;
 
-    public DrinkService(DrinkRepository drinkRepository, CategoryRepository categoryRepository) {
+    public DrinkService(
+            DrinkRepository drinkRepository,
+            CategoryRepository categoryRepository,
+            AuditLogService auditLogService) {
         this.drinkRepository = drinkRepository;
         this.categoryRepository = categoryRepository;
+        this.auditLogService = auditLogService;
     }
 
     @Transactional
@@ -35,6 +42,11 @@ public class DrinkService {
         }
 
         Drink saved = drinkRepository.save(new Drink(category, name, req.price(), true));
+        auditLogService.recordCurrentActor(
+            AuditAction.DRINK_CREATE, "DRINK", saved.getId(), saved.getName(), null,
+            AuditLogService.snapshot("name", saved.getName(), "price", saved.getPrice(), "active", saved.isActive()),
+            "Thêm món " + saved.getName() + " (" + saved.getPrice() + "₫)"
+        );
         return DrinkResponse.from(saved);
     }
 
@@ -64,6 +76,8 @@ public class DrinkService {
     public DrinkResponse update(Long id, UpdateDrinkRequest req) {
         Drink drink = drinkRepository.findByIdWithCategory(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy món nước id: " + id));
+        var oldSnapshot = AuditLogService.snapshot(
+            "name", drink.getName(), "price", drink.getPrice(), "active", drink.isActive());
 
         Category targetCategory = drink.getCategory();
         if (req.categoryId() != null && !req.categoryId().equals(targetCategory.getId())) {
@@ -91,7 +105,13 @@ public class DrinkService {
             drink.setActive(req.active()); // Truyền false để tạm ẩn món hết hàng
         }
 
-        return DrinkResponse.from(drinkRepository.save(drink));
+        Drink saved = drinkRepository.save(drink);
+        auditLogService.recordCurrentActor(
+            AuditAction.DRINK_UPDATE, "DRINK", saved.getId(), saved.getName(), oldSnapshot,
+            AuditLogService.snapshot("name", saved.getName(), "price", saved.getPrice(), "active", saved.isActive()),
+            "Cập nhật món " + saved.getName()
+        );
+        return DrinkResponse.from(saved);
     }
 
     private Category findCategoryOrThrow(Long categoryId) {

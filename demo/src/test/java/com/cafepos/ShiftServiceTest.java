@@ -1,5 +1,6 @@
 package com.cafepos;
 
+import com.cafepos.demo.audit.AuditLogService;
 import com.cafepos.demo.exception.ConflictException;
 import com.cafepos.demo.order.entity.Order;
 import com.cafepos.demo.order.entity.OrderStatus;
@@ -45,6 +46,7 @@ class ShiftServiceTest {
 
     @Mock private ShiftRepository shiftRepository;
     @Mock private UserRepository userRepository;
+    @Mock private AuditLogService auditLogService;
     @Mock private OrderRepository orderRepository;
     @Mock private OrderItemRepository orderItemRepository;
     @Mock private OrderItemToppingRepository orderItemToppingRepository;

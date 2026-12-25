@@ -56,6 +56,8 @@ const user = requireAuth();
       } else {
         document.getElementById('adminWrap').classList.remove('hidden');
         document.getElementById('reportsNavLink').classList.remove('hidden');
+        document.getElementById('usersNavLink').classList.remove('hidden');
+        document.getElementById('auditNavLink').classList.remove('hidden');
         const cfg = getVietQrConfig();
         if (cfg) {
           document.getElementById('qrBin').value = cfg.bankBin;

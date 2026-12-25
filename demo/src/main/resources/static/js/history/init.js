@@ -24,6 +24,8 @@ const user = requireAuth();
         document.getElementById('toDate').value = today;
         document.getElementById('menuNavLink').classList.remove('hidden');
         document.getElementById('reportsNavLink').classList.remove('hidden');
+        document.getElementById('usersNavLink').classList.remove('hidden');
+        document.getElementById('auditNavLink').classList.remove('hidden');
       }
       loadShifts();
     }
