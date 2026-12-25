@@ -17,11 +17,16 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 
 @Entity
 @Table(
     name = "shifts",
-    indexes = @Index(name = "idx_shifts_date_type", columnList = "shift_date, shift_type")
+    indexes = @Index(name = "idx_shifts_date_type", columnList = "shift_date, shift_type"),
+    uniqueConstraints = @UniqueConstraint(
+        name = "uq_shift_date_type_session",
+        columnNames = {"shift_date", "shift_type", "session_number"}
+    )
 )
 public class Shift {
 
@@ -39,6 +44,9 @@ public class Shift {
 
     @Column(name = "shift_date", nullable = false)
     private LocalDate shiftDate;
+
+    @Column(name = "session_number", nullable = false)
+    private int sessionNumber = 1;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -98,6 +106,8 @@ public class Shift {
     public void setShiftType(ShiftType shiftType) { this.shiftType = shiftType; }
     public LocalDate getShiftDate() { return shiftDate; }
     public void setShiftDate(LocalDate shiftDate) { this.shiftDate = shiftDate; }
+    public int getSessionNumber() { return sessionNumber; }
+    public void setSessionNumber(int sessionNumber) { this.sessionNumber = sessionNumber; }
     public ShiftStatus getStatus() { return status; }
     public void setStatus(ShiftStatus status) { this.status = status; }
     public Instant getOpenedAt() { return openedAt; }

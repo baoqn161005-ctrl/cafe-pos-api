@@ -1,7 +1,12 @@
 package com.cafepos.demo.entity;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
+import org.hibernate.annotations.BatchSize;
+
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -10,6 +15,8 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 
 @Entity
@@ -27,6 +34,21 @@ public class OrderItem {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "drink_id", nullable = false)
     private Drink drink;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "size_id")
+    private DrinkSize size;
+
+    @Column(name = "size_name_snapshot", length = 50)
+    private String sizeNameSnapshot;
+
+    @Column(name = "topping_unit_total", nullable = false, precision = 14, scale = 2)
+    private BigDecimal toppingUnitTotal = BigDecimal.ZERO;
+
+    @OneToMany(mappedBy = "orderItem", cascade = CascadeType.ALL, orphanRemoval = true)
+    @BatchSize(size = 50)
+    @OrderBy("id ASC")
+    private List<OrderItemTopping> toppings = new ArrayList<>();
 
     // Chép cứng tên và đơn giá tại thời điểm bán để đổi giá sau này không làm lệch bill cũ
     @Column(name = "drink_name_snapshot", nullable = false, length = 120)
@@ -51,6 +73,19 @@ public class OrderItem {
     public void setOrder(Order order) { this.order = order; }
     public Drink getDrink() { return drink; }
     public void setDrink(Drink drink) { this.drink = drink; }
+    public void addTopping(OrderItemTopping itemTopping) {
+        toppings.add(itemTopping);
+        itemTopping.setOrderItem(this);
+    }
+    public DrinkSize getSize() { return size; }
+    public void setSize(DrinkSize size) { this.size = size; }
+    public String getSizeNameSnapshot() { return sizeNameSnapshot; }
+    public void setSizeNameSnapshot(String sizeNameSnapshot) { this.sizeNameSnapshot = sizeNameSnapshot; }
+    public BigDecimal getToppingUnitTotal() { return toppingUnitTotal; }
+    public void setToppingUnitTotal(BigDecimal toppingUnitTotal) {
+        this.toppingUnitTotal = toppingUnitTotal != null ? toppingUnitTotal : BigDecimal.ZERO;
+    }
+    public List<OrderItemTopping> getToppings() { return toppings; }
     public String getDrinkNameSnapshot() { return drinkNameSnapshot; }
     public void setDrinkNameSnapshot(String drinkNameSnapshot) { this.drinkNameSnapshot = drinkNameSnapshot; }
     public BigDecimal getUnitPriceSnapshot() { return unitPriceSnapshot; }

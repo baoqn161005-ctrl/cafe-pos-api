@@ -16,6 +16,7 @@ import com.cafepos.demo.dto.MultiDaySummaryResponse;
 import com.cafepos.demo.dto.OpenShiftRequest;
 import com.cafepos.demo.dto.ShiftReportResponse;
 import com.cafepos.demo.dto.ShiftResponse;
+import com.cafepos.demo.dto.ToppingSalesSummary;
 import com.cafepos.demo.entity.Order;
 import com.cafepos.demo.entity.OrderStatus;
 import com.cafepos.demo.entity.PaymentMethod;
@@ -29,6 +30,7 @@ import com.cafepos.demo.exception.ConflictException;
 import com.cafepos.demo.exception.ForbiddenException;
 import com.cafepos.demo.exception.NotFoundException;
 import com.cafepos.demo.repository.OrderItemRepository;
+import com.cafepos.demo.repository.OrderItemToppingRepository;
 import com.cafepos.demo.repository.OrderRepository;
 import com.cafepos.demo.repository.ShiftRepository;
 import com.cafepos.demo.repository.UserRepository;
@@ -42,16 +44,19 @@ public class ShiftService {
     private final UserRepository userRepository;
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
+    private final OrderItemToppingRepository orderItemToppingRepository;
 
     public ShiftService(
             ShiftRepository shiftRepository,
             UserRepository userRepository,
             OrderRepository orderRepository,
-            OrderItemRepository orderItemRepository) {
+            OrderItemRepository orderItemRepository,
+            OrderItemToppingRepository orderItemToppingRepository) {
         this.shiftRepository = shiftRepository;
         this.userRepository = userRepository;
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
+        this.orderItemToppingRepository = orderItemToppingRepository;
     }
 
     @Transactional
@@ -71,17 +76,13 @@ public class ShiftService {
 
         ShiftType shiftType = resolveShiftType(user, req.shiftType());
         LocalDate today = LocalDate.now(SHOP_ZONE);
-
-        if (shiftRepository.existsByShiftDateAndShiftType(today, shiftType)) {
-            throw new ConflictException(
-                "Ca " + shiftType + " ngày " + today + " đã tồn tại, không thể mở trùng ca trong ngày"
-            );
-        }
+        int nextSession = shiftRepository.findMaxSessionNumber(today, shiftType) + 1;
 
         Shift shift = new Shift();
         shift.setUser(user);
         shift.setShiftType(shiftType);
         shift.setShiftDate(today);
+        shift.setSessionNumber(nextSession);
         shift.setStatus(ShiftStatus.OPEN);
         shift.setOpenedAt(Instant.now());
         BigDecimal openingCash = req.openingCash() != null ? req.openingCash() : BigDecimal.ZERO;
@@ -207,6 +208,7 @@ public class ShiftService {
             .map(p -> new DrinkSalesSummary(
                 p.getDrinkId(),
                 p.getDrinkName(),
+                p.getSizeName(),
                 p.getUnitPrice(),
                 p.getQuantitySold() != null ? p.getQuantitySold() : 0L,
                 p.getTotalAmount() != null ? p.getTotalAmount() : BigDecimal.ZERO
@@ -214,6 +216,19 @@ public class ShiftService {
             .toList();
 
         long totalCups = drinkSummaries.stream().mapToLong(DrinkSalesSummary::quantitySold).sum();
+
+        List<ToppingSalesSummary> toppingSummaries = orderItemToppingRepository
+            .summarizeToppingSalesByShift(shift.getId(), OrderStatus.PAID).stream()
+            .map(p -> new ToppingSalesSummary(
+                p.getToppingId(),
+                p.getToppingName(),
+                p.getUnitPrice(),
+                p.getQuantitySold() != null ? p.getQuantitySold() : 0L,
+                p.getTotalAmount() != null ? p.getTotalAmount() : BigDecimal.ZERO
+            ))
+            .toList();
+
+        long totalToppings = toppingSummaries.stream().mapToLong(ToppingSalesSummary::quantitySold).sum();
 
         ShiftResponse shiftInfo;
         if (shift.getStatus() == ShiftStatus.OPEN) {
@@ -232,7 +247,7 @@ public class ShiftService {
             shiftInfo = ShiftResponse.from(shift);
         }
 
-        return new ShiftReportResponse(shiftInfo, totalCups, drinkSummaries);
+        return new ShiftReportResponse(shiftInfo, totalCups, drinkSummaries, totalToppings, toppingSummaries);
     }
 
     private ShiftTotals calculateTotals(Long shiftId) {

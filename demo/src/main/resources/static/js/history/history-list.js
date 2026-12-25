@@ -11,7 +11,7 @@
         document.getElementById('shiftsBody').innerHTML = list.map(s => `
           <tr>
             <td>${escapeHtml(s.shiftDate)}</td>
-            <td>${escapeHtml(shiftLabel(s.shiftType))}</td>
+            <td>${escapeHtml(shiftDisplayLabel(s.shiftType, s.sessionNumber))}</td>
             <td>${escapeHtml(s.staffName)}</td>
             <td>${s.status === 'CLOSED' ? 'Đã chốt' : 'Đang mở'}</td>
             <td class="text-right">${s.totalOrders} / ${s.cancelledOrders}</td>
@@ -44,8 +44,8 @@
 function formatCashDiff(value) {
   if (value === null || value === undefined) return '?';
   const diff = Number(value);
-  if (diff === 0) return 'Kh?p';
-  return diff > 0 ? `Th?a ${formatVnd(diff)}` : `Thi?u ${formatVnd(Math.abs(diff))}`;
+  if (diff === 0) return 'Khớp';
+  return diff > 0 ? `Thừa ${formatVnd(diff)}` : `Thiếu ${formatVnd(Math.abs(diff))}`;
 }
 
 function bindHistoryList() {

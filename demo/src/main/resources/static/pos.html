@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/css/receipt.css">
   <link rel="stylesheet" href="/css/pos.css">
   <link rel="stylesheet" href="/css/shift.css">
+  <link rel="stylesheet" href="/css/picker.css">
 </head>
 <body>
   <header class="topbar">
@@ -181,6 +182,22 @@
     </div>
   </div>
 
+  <div id="drinkPickerModal" class="modal-backdrop hidden">
+    <div class="modal" style="max-width:440px">
+      <h3 id="pickerDrinkTitle" style="margin:0 0 4px">Chọn món</h3>
+      <div id="pickerSizeSection"><div class="picker-section-title">Chọn size</div><div id="pickerSizeGrid" class="picker-size-grid"></div></div>
+      <div id="pickerToppingSection"><div class="picker-section-title">Chọn topping (tùy chọn)</div><div id="pickerToppingList" class="picker-topping-list"></div></div>
+      <div class="picker-section-title">Ghi chú</div>
+      <div id="pickerQuickNotes" class="chip-row" style="margin-bottom:6px"></div>
+      <input id="pickerNoteInput" type="text" maxlength="255" placeholder="Ít đá, ít đường...">
+      <div class="picker-footer">
+        <div class="qty-ctrl"><button type="button" class="qty-btn" onclick="changePickerQty(-1)">-</button><span id="pickerQty" style="min-width:24px;text-align:center;font-weight:700">1</span><button type="button" class="qty-btn" onclick="changePickerQty(1)">+</button></div>
+        <span id="pickerLineTotal" class="picker-price-tag">0đ</span>
+      </div>
+      <div class="modal-actions"><button id="pickerCancelBtn" type="button" class="btn btn-outline">Hủy</button><button id="pickerConfirmBtn" type="button" class="btn btn-primary">Thêm vào đơn</button></div>
+    </div>
+  </div>
+
   <!-- Hidden print target -->
   <div id="print-area"></div>
 
@@ -194,6 +211,7 @@
   <script src="/js/payment/vietqr-payload.js"></script>
   <script src="/js/pos/state.js"></script>
   <script src="/js/pos/menu-cart.js"></script>
+  <script src="/js/pos/drink-picker.js"></script>
   <script src="/js/pos/payment.js"></script>
   <script src="/js/pos/shift.js"></script>
   <script src="/js/pos/main.js"></script>

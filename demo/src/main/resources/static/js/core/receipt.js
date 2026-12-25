@@ -2,8 +2,14 @@ function buildShiftReceiptHtml(report) {
   const s = report.shift;
   const rows = (report.drinkSummaries || []).map(d => `
     <div class="row">
-      <span>${escapeHtml(d.drinkName)} (${formatVnd(d.unitPrice)}) x${d.quantitySold}</span>
+      <span>${escapeHtml(d.drinkName)}${d.sizeName ? ` (${escapeHtml(d.sizeName)})` : ''} (${formatVnd(d.unitPrice)}) x${d.quantitySold}</span>
       <span>${formatVnd(d.totalAmount)}</span>
+    </div>
+  `).join('');
+  const topRows = (report.toppingSummaries || []).map(t => `
+    <div class="row">
+      <span>+ ${escapeHtml(t.toppingName)} (${formatVnd(t.unitPrice)}) x${t.quantitySold}</span>
+      <span>${formatVnd(t.totalAmount)}</span>
     </div>
   `).join('');
 
@@ -42,7 +48,7 @@ function buildShiftReceiptHtml(report) {
   return `
     <div class="receipt">
       <h3>PHIẾU CHỐT CA</h3>
-      <div class="sub">${escapeHtml(shiftLabel(s.shiftType))} · Ngày ${escapeHtml(s.shiftDate)}</div>
+      <div class="sub">${escapeHtml(shiftDisplayLabel(s.shiftType, s.sessionNumber))} · Ngày ${escapeHtml(s.shiftDate)}</div>
       <div class="row"><span>Nhân viên:</span><span>${escapeHtml(s.staffName)}</span></div>
       <div class="row"><span>Mở ca:</span><span>${escapeHtml(formatDateTime(s.openedAt))}</span></div>
       <div class="row"><span>Đóng ca:</span><span>${escapeHtml(formatDateTime(s.closedAt))}</span></div>
@@ -50,6 +56,7 @@ function buildShiftReceiptHtml(report) {
       <hr>
       <div class="bold" style="margin-bottom:4px">SỐ LƯỢNG TỪNG MÓN (${report.totalCups} ly)</div>
       ${rows || '<div>Chưa có món nào bán ra</div>'}
+      ${topRows ? `<hr><div class="bold" style="margin-bottom:4px">TOPPING ĐÃ BÁN (${report.totalToppings} phần)</div>${topRows}` : ''}
       <hr>
       <div class="row"><span>Đơn thanh toán:</span><span>${s.totalOrders}</span></div>
       <div class="row"><span>Đơn đã hủy:</span><span>${s.cancelledOrders}</span></div>
@@ -65,15 +72,18 @@ function buildShiftReceiptHtml(report) {
 }
 
 function buildOrderReceiptHtml(order, cashMeta = null) {
-  const rows = (order.items || []).map(it => `
-    <div>
+  const rows = (order.items || []).map(it => {
+    const sizeText = it.sizeName ? ` (${escapeHtml(it.sizeName)})` : '';
+    const topLines = (it.toppings || []).map(t => `<div style="font-size:11px;padding-left:8px">+ ${escapeHtml(t.toppingName)} (${formatVnd(t.unitPrice)})</div>`).join('');
+    return `<div>
       <div class="row">
-        <span>${escapeHtml(it.drinkName)} x${it.quantity}</span>
+        <span>${escapeHtml(it.drinkName)}${sizeText} x${it.quantity}</span>
         <span>${formatVnd(it.lineTotal)}</span>
       </div>
+      ${topLines}
       ${it.note ? `<div style="font-size:11px;padding-left:8px">- ${escapeHtml(it.note)}</div>` : ''}
-    </div>
-  `).join('');
+    </div>`;
+  }).join('');
 
   const cashLines = (order.paymentMethod === 'CASH' && cashMeta && cashMeta.cashReceived > 0)
     ? `
@@ -86,7 +96,7 @@ function buildOrderReceiptHtml(order, cashMeta = null) {
     <div class="receipt">
       <h3>CAFE POS - HÓA ĐƠN</h3>
       <div class="sub">${escapeHtml(order.orderCode)}</div>
-      <div class="row"><span>Ca:</span><span>${escapeHtml(shiftLabel(order.shiftType))} (${escapeHtml(order.shiftDate)})</span></div>
+      <div class="row"><span>Ca:</span><span>${escapeHtml(shiftDisplayLabel(order.shiftType, order.shiftSessionNumber))} (${escapeHtml(order.shiftDate)})</span></div>
       <div class="row"><span>Thu ngân:</span><span>${escapeHtml(order.createdByName)}</span></div>
       <div class="row"><span>Thời gian:</span><span>${escapeHtml(formatDateTime(order.createdAt))}</span></div>
       <hr>

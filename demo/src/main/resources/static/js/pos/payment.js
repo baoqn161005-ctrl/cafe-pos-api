@@ -84,7 +84,7 @@ async function submitOrder(orderNote, cashMeta) {
       body: JSON.stringify({
         paymentMethod,
         note: orderNote || null,
-        items: cart.map(i => ({ drinkId: i.drinkId, quantity: i.quantity, note: i.note || null }))
+        items: cart.map(i => ({ drinkId: i.drinkId, quantity: i.quantity, note: i.note || null, sizeId: i.sizeId ?? null, toppingIds: i.toppingIds || [] }))
       })
     });
     cart = [];

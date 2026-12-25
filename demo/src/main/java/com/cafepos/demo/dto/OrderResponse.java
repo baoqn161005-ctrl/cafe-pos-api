@@ -25,7 +25,8 @@ public record OrderResponse(
     String note,
     Instant createdAt,
     Instant cancelledAt,
-    List<OrderItemResponse> items
+    List<OrderItemResponse> items,
+    int shiftSessionNumber
 ) {
     public static OrderResponse from(Order order) {
         return new OrderResponse(
@@ -42,7 +43,8 @@ public record OrderResponse(
             order.getNote(),
             order.getCreatedAt(),
             order.getCancelledAt(),
-            order.getItems().stream().map(OrderItemResponse::from).toList()
+            order.getItems().stream().map(OrderItemResponse::from).toList(),
+            order.getShift().getSessionNumber()
         );
     }
 }

@@ -9,15 +9,22 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.cafepos.demo.dto.CloseShiftRequest;
 import com.cafepos.demo.dto.ShiftReportResponse;
+import com.cafepos.demo.dto.OpenShiftRequest;
+import com.cafepos.demo.dto.ShiftResponse;
 import com.cafepos.demo.entity.Order;
 import com.cafepos.demo.entity.OrderStatus;
 import com.cafepos.demo.entity.PaymentMethod;
@@ -26,7 +33,9 @@ import com.cafepos.demo.entity.Shift;
 import com.cafepos.demo.entity.ShiftStatus;
 import com.cafepos.demo.entity.ShiftType;
 import com.cafepos.demo.entity.User;
+import com.cafepos.demo.exception.ConflictException;
 import com.cafepos.demo.repository.OrderItemRepository;
+import com.cafepos.demo.repository.OrderItemToppingRepository;
 import com.cafepos.demo.repository.OrderRepository;
 import com.cafepos.demo.repository.ShiftRepository;
 import com.cafepos.demo.repository.UserRepository;
@@ -39,6 +48,7 @@ class ShiftServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private OrderRepository orderRepository;
     @Mock private OrderItemRepository orderItemRepository;
+    @Mock private OrderItemToppingRepository orderItemToppingRepository;
 
     @InjectMocks private ShiftService shiftService;
 
@@ -74,9 +84,12 @@ class ShiftServiceTest {
         when(orderRepository.findByShiftId(1L)).thenReturn(List.of(paidCash, paidTransfer, cancelledCash));
         when(shiftRepository.save(any(Shift.class))).thenAnswer(inv -> inv.getArgument(0));
         when(orderItemRepository.summarizeDrinkSalesByShift(1L, OrderStatus.PAID)).thenReturn(List.of(
-            projection(2L, "Cafe sua da", new BigDecimal("25000"), 2L, new BigDecimal("50000")),
-            projection(4L, "Tra sua truyen thong", new BigDecimal("30000"), 1L, new BigDecimal("30000")),
-            projection(8L, "Tra dao cam sa", new BigDecimal("35000"), 1L, new BigDecimal("35000"))
+            projection(2L, "Cafe sua da", null, new BigDecimal("25000"), 2L, new BigDecimal("50000")),
+            projection(4L, "Tra sua truyen thong", "L", new BigDecimal("30000"), 1L, new BigDecimal("30000")),
+            projection(8L, "Tra dao cam sa", "M", new BigDecimal("25000"), 1L, new BigDecimal("25000"))
+        ));
+        when(orderItemToppingRepository.summarizeToppingSalesByShift(1L, OrderStatus.PAID)).thenReturn(List.of(
+            toppingProjection(1L, "Tran chau den", new BigDecimal("5000"), 2L, new BigDecimal("10000"))
         ));
         return shift;
     }
@@ -97,6 +110,12 @@ class ShiftServiceTest {
         assertEquals(0, new BigDecimal("280000").compareTo(report.shift().expectedCash()));
         assertEquals(0, BigDecimal.ZERO.compareTo(report.shift().cashDiff()));
         assertEquals(4L, report.totalCups());
+        assertEquals(2L, report.totalToppings());
+        assertEquals(3, report.drinkSummaries().size());
+        assertEquals(1, report.toppingSummaries().size());
+        assertEquals(0, new BigDecimal("105000").compareTo(report.drinkSummaries().stream()
+            .map(summary -> summary.totalAmount()).reduce(BigDecimal.ZERO, BigDecimal::add)));
+        assertEquals(0, new BigDecimal("10000").compareTo(report.toppingSummaries().get(0).totalAmount()));
     }
 
     @Test
@@ -119,11 +138,63 @@ class ShiftServiceTest {
         assertEquals(0, new BigDecimal("-15000").compareTo(report.shift().cashDiff()));
     }
 
+    @Test
+    void openShift_shouldAllowReopeningSameShiftTypeWithIncrementedSessionNumber() {
+        User staff = new User("ca_sang", "Nhân viên Ca Sáng", "hash", Role.STAFF, ShiftType.MORNING);
+        ReflectionTestUtils.setField(staff, "id", 2L);
+
+        when(userRepository.findById(2L)).thenReturn(Optional.of(staff));
+        when(shiftRepository.findFirstByStatusWithUser(ShiftStatus.OPEN)).thenReturn(Optional.empty());
+        when(shiftRepository.findMaxSessionNumber(any(LocalDate.class), eq(ShiftType.MORNING))).thenReturn(1);
+        when(shiftRepository.save(any(Shift.class))).thenAnswer(inv -> {
+            Shift shift = inv.getArgument(0);
+            ReflectionTestUtils.setField(shift, "id", 2L);
+            return shift;
+        });
+
+        ShiftResponse response = shiftService.openShift(
+            2L, new OpenShiftRequest(null, new BigDecimal("200000"), "Mở lại sau khi đóng nhầm"));
+
+        assertEquals(ShiftType.MORNING, response.shiftType());
+        assertEquals(2, response.sessionNumber());
+        assertEquals(ShiftStatus.OPEN, response.status());
+    }
+
+    @Test
+    void openShift_shouldStillRejectWhenAnotherShiftIsCurrentlyOpen() {
+        User staff = new User("ca_sang", "Nhân viên Ca Sáng", "hash", Role.STAFF, ShiftType.MORNING);
+        ReflectionTestUtils.setField(staff, "id", 2L);
+
+        Shift active = new Shift();
+        active.setShiftType(ShiftType.MORNING);
+        active.setShiftDate(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")));
+        active.setStatus(ShiftStatus.OPEN);
+
+        when(userRepository.findById(2L)).thenReturn(Optional.of(staff));
+        when(shiftRepository.findFirstByStatusWithUser(ShiftStatus.OPEN)).thenReturn(Optional.of(active));
+
+        assertThrows(ConflictException.class, () ->
+            shiftService.openShift(2L, new OpenShiftRequest(null, BigDecimal.ZERO, null)));
+        verify(shiftRepository, never()).save(any());
+    }
+
     private OrderItemRepository.DrinkSalesProjection projection(
-            Long drinkId, String name, BigDecimal price, Long qty, BigDecimal total) {
+            Long drinkId, String name, String sizeName, BigDecimal price, Long qty, BigDecimal total) {
         return new OrderItemRepository.DrinkSalesProjection() {
             @Override public Long getDrinkId() { return drinkId; }
             @Override public String getDrinkName() { return name; }
+            @Override public String getSizeName() { return sizeName; }
+            @Override public BigDecimal getUnitPrice() { return price; }
+            @Override public Long getQuantitySold() { return qty; }
+            @Override public BigDecimal getTotalAmount() { return total; }
+        };
+    }
+
+    private OrderItemToppingRepository.ToppingSalesProjection toppingProjection(
+            Long toppingId, String name, BigDecimal price, Long qty, BigDecimal total) {
+        return new OrderItemToppingRepository.ToppingSalesProjection() {
+            @Override public Long getToppingId() { return toppingId; }
+            @Override public String getToppingName() { return name; }
             @Override public BigDecimal getUnitPrice() { return price; }
             @Override public Long getQuantitySold() { return qty; }
             @Override public BigDecimal getTotalAmount() { return total; }

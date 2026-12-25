@@ -22,7 +22,7 @@ function renderDrinks() {
   });
 
   document.getElementById('drinkGrid').innerHTML = list.map(d => `
-    <button class="drink-btn" onclick="addToCart(${d.id})">
+    <button class="drink-btn" onclick="handleDrinkClick(${d.id})">
       <div class="drink-name">${escapeHtml(d.name)}</div>
       <div class="drink-price">${formatVnd(d.price)}</div>
       <div class="drink-cat">${escapeHtml(d.categoryName)}</div>
@@ -121,11 +121,13 @@ function renderCart() {
     const chips = QUICK_NOTES.map(tag =>
       `<button type="button" class="note-chip ${activeParts.includes(tag) ? 'active' : ''}" onclick="toggleQuickNote(${idx}, '${tag}')">${tag}</button>`
     ).join('');
+    const configParts = [item.sizeName, (item.toppings || []).map(t => t.name || t.toppingName).join(', ')].filter(Boolean);
     return `
       <div class="cart-item">
         <div class="cart-item-top">
           <div>
             <div style="font-weight:600;font-size:14px">${escapeHtml(item.name)}</div>
+            ${configParts.length ? `<div class="cart-submeta">${escapeHtml(configParts.join(' · '))}</div>` : ''}
             <div style="font-size:12px;color:#6b7280">${formatVnd(item.price)}</div>
           </div>
           <div class="qty-ctrl">

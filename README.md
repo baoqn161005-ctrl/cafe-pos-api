@@ -98,7 +98,7 @@ erDiagram
 ```
 
 > Lưu ý: có thêm 2 ràng buộc duy nhất ở PostgreSQL:
-> `uq_one_open_shift` (`ON shifts (status) WHERE status = 'OPEN'`) và `uq_shift_date_type` (`ON shifts (shift_date, shift_type)`).
+> `uq_one_open_shift` (`ON shifts (status) WHERE status = 'OPEN'`) và `uq_shift_date_type_session` (`ON shifts (shift_date, shift_type, session_number)`).
 
 ## Hướng dẫn chạy local
 
@@ -107,8 +107,9 @@ erDiagram
 - Cập nhật thông tin kết nối DB và khóa JWT dev trong `src/main/resources/application.properties` (không đẩy mật khẩu DB thật lên GitHub).
 - (Khuyến nghị) Chạy 2 câu lệnh tạo unique index:
   ```sql
+  ALTER TABLE shifts ADD COLUMN IF NOT EXISTS session_number INT NOT NULL DEFAULT 1;
   CREATE UNIQUE INDEX IF NOT EXISTS uq_one_open_shift ON shifts (status) WHERE status = 'OPEN';
-  CREATE UNIQUE INDEX IF NOT EXISTS uq_shift_date_type ON shifts (shift_date, shift_type);
+  CREATE UNIQUE INDEX IF NOT EXISTS uq_shift_date_type_session ON shifts (shift_date, shift_type, session_number);
   ```
 
 ### 2. Chạy ứng dụng

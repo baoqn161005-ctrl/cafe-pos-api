@@ -20,11 +20,11 @@ async function loadShiftAndOrders() {
   } else {
     badge.className = 'badge badge-open';
     const expectedCash = currentShift.expectedCash ?? (Number(currentShift.openingCash || 0) + Number(currentShift.cashRevenue || 0));
-    badge.textContent = `${shiftLabel(currentShift.shiftType)} · ${currentShift.staffName} · Doanh thu ${formatVnd(currentShift.totalRevenue)} · Cần có trong két ${formatVnd(expectedCash)}`;
+    badge.textContent = `${shiftDisplayLabel(currentShift.shiftType, currentShift.sessionNumber)} · ${currentShift.staffName} · ${formatVnd(currentShift.totalRevenue)}`;
     openBtn.classList.add('hidden');
     closeBtn.classList.toggle('hidden', !canOperateShift());
     if (!canOperateShift()) {
-      showBanner(`Đang mở ${shiftLabel(currentShift.shiftType)} của ${currentShift.staffName}. Hãy đóng ca trước rồi mới giao ca.`, 'warn');
+      showBanner(`Đang mở ${shiftDisplayLabel(currentShift.shiftType, currentShift.sessionNumber)} của ${currentShift.staffName}. Hãy đóng ca trước rồi mới giao ca.`, 'warn');
     } else {
       showBanner('');
     }
@@ -36,7 +36,10 @@ async function loadShiftAndOrders() {
 async function loadOrders(shiftId) {
   const orders = await apiFetch(`/api/orders?shiftId=${shiftId}`);
   document.getElementById('ordersBody').innerHTML = orders.map(o => {
-    const summary = o.items.map(i => `${escapeHtml(i.drinkName)} x${i.quantity}`).join(', ');
+    const summary = o.items.map(i => {
+      const details = [i.sizeName, (i.toppings || []).map(t => t.toppingName).join(', ')].filter(Boolean);
+      return `${escapeHtml(i.drinkName)}${details.length ? ` (${escapeHtml(details.join(', '))})` : ''} x${i.quantity}`;
+    }).join(', ');
     const action = (o.status === 'PAID' && canOperateShift())
       ? `<button class="btn btn-outline btn-sm" onclick="cancelOrder(${o.id})">Hủy</button>`
       : '';
@@ -107,7 +110,8 @@ function bindEvents() {
   try {
     [categories, drinks] = await Promise.all([
       apiFetch('/api/categories?activeOnly=true'),
-      apiFetch('/api/drinks?activeOnly=true')
+      apiFetch('/api/drinks?activeOnly=true'),
+      loadPickerCatalog()
     ]);
     renderCategories();
     renderDrinks();

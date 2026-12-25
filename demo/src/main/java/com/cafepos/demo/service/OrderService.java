@@ -6,9 +6,11 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -22,20 +24,25 @@ import com.cafepos.demo.dto.CreateOrderRequest;
 import com.cafepos.demo.dto.OrderItemRequest;
 import com.cafepos.demo.dto.OrderResponse;
 import com.cafepos.demo.entity.Drink;
+import com.cafepos.demo.entity.DrinkSize;
 import com.cafepos.demo.entity.Order;
 import com.cafepos.demo.entity.OrderItem;
+import com.cafepos.demo.entity.OrderItemTopping;
 import com.cafepos.demo.entity.OrderStatus;
 import com.cafepos.demo.entity.Role;
 import com.cafepos.demo.entity.Shift;
 import com.cafepos.demo.entity.ShiftStatus;
+import com.cafepos.demo.entity.Topping;
 import com.cafepos.demo.entity.User;
 import com.cafepos.demo.exception.BadRequestException;
 import com.cafepos.demo.exception.ConflictException;
 import com.cafepos.demo.exception.ForbiddenException;
 import com.cafepos.demo.exception.NotFoundException;
 import com.cafepos.demo.repository.DrinkRepository;
+import com.cafepos.demo.repository.DrinkSizeRepository;
 import com.cafepos.demo.repository.OrderRepository;
 import com.cafepos.demo.repository.ShiftRepository;
+import com.cafepos.demo.repository.ToppingRepository;
 import com.cafepos.demo.repository.UserRepository;
 
 
@@ -50,16 +57,22 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final ShiftRepository shiftRepository;
     private final DrinkRepository drinkRepository;
+    private final DrinkSizeRepository drinkSizeRepository;
+    private final ToppingRepository toppingRepository;
     private final UserRepository userRepository;
 
     public OrderService(
             OrderRepository orderRepository,
             ShiftRepository shiftRepository,
             DrinkRepository drinkRepository,
+            DrinkSizeRepository drinkSizeRepository,
+            ToppingRepository toppingRepository,
             UserRepository userRepository) {
         this.orderRepository = orderRepository;
         this.shiftRepository = shiftRepository;
         this.drinkRepository = drinkRepository;
+        this.drinkSizeRepository = drinkSizeRepository;
+        this.toppingRepository = toppingRepository;
         this.userRepository = userRepository;
     }
 
@@ -115,6 +128,27 @@ public class OrderService {
         Map<Long, Drink> drinkMap = drinkRepository.findAllByIdInWithCategory(drinkIds).stream()
             .collect(Collectors.toMap(Drink::getId, Function.identity()));
 
+        Map<Long, List<DrinkSize>> activeSizesByDrinkId = drinkSizeRepository.findActiveByDrinkIdIn(drinkIds).stream()
+            .collect(Collectors.groupingBy(ds -> ds.getDrink().getId()));
+
+        Set<Long> requestedSizeIds = req.items().stream()
+            .map(OrderItemRequest::sizeId)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+        Map<Long, DrinkSize> requestedSizeMap = requestedSizeIds.isEmpty()
+            ? Map.of()
+            : drinkSizeRepository.findAllByIdInWithDrink(requestedSizeIds).stream()
+                .collect(Collectors.toMap(DrinkSize::getId, Function.identity()));
+
+        Set<Long> requestedToppingIds = req.items().stream()
+            .filter(i -> i.toppingIds() != null)
+            .flatMap(i -> i.toppingIds().stream())
+            .collect(Collectors.toSet());
+        Map<Long, Topping> toppingMap = requestedToppingIds.isEmpty()
+            ? Map.of()
+            : toppingRepository.findAllById(requestedToppingIds).stream()
+                .collect(Collectors.toMap(Topping::getId, Function.identity()));
+
         Order order = new Order();
         order.setOrderCode(generateOrderCode());
         order.setShift(openShift);
@@ -137,16 +171,62 @@ public class OrderService {
                 throw new ConflictException("Nhóm món '" + drink.getCategory().getName() + "' đang tạm ngưng bán");
             }
 
-            BigDecimal unitPrice = drink.getPrice();
-            BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(itemReq.quantity()));
+            DrinkSize selectedSize = null;
+            BigDecimal baseUnitPrice = drink.getPrice();
+            String sizeNameSnapshot = null;
+
+            if (itemReq.sizeId() != null) {
+                selectedSize = requestedSizeMap.get(itemReq.sizeId());
+                if (selectedSize == null) {
+                    throw new NotFoundException("Không tìm thấy size id: " + itemReq.sizeId());
+                }
+                if (!selectedSize.getDrink().getId().equals(drink.getId())) {
+                    throw new BadRequestException("Size '" + selectedSize.getName() + "' không thuộc món '" + drink.getName() + "'");
+                }
+                if (!selectedSize.isActive()) {
+                    throw new ConflictException("Size '" + selectedSize.getName() + "' của món '" + drink.getName() + "' đang tạm ngưng bán");
+                }
+                baseUnitPrice = selectedSize.getPrice();
+                sizeNameSnapshot = selectedSize.getName();
+            } else if (!activeSizesByDrinkId.getOrDefault(drink.getId(), List.of()).isEmpty()) {
+                throw new BadRequestException("Vui lòng chọn size cho món '" + drink.getName() + "'");
+            }
 
             OrderItem item = new OrderItem();
             item.setDrink(drink);
             item.setDrinkNameSnapshot(drink.getName());
-            item.setUnitPriceSnapshot(unitPrice);
+            item.setSize(selectedSize);
+            item.setSizeNameSnapshot(sizeNameSnapshot);
+            item.setUnitPriceSnapshot(baseUnitPrice);
             item.setQuantity(itemReq.quantity());
-            item.setLineTotal(lineTotal);
             item.setNote(trimToNull(itemReq.note()));
+
+            BigDecimal toppingUnitTotal = BigDecimal.ZERO;
+            List<Long> toppingIds = itemReq.toppingIds() != null ? itemReq.toppingIds() : List.of();
+            Set<Long> seenToppingIds = new HashSet<>();
+            for (Long toppingId : toppingIds) {
+                if (!seenToppingIds.add(toppingId)) {
+                    throw new BadRequestException("Topping bị chọn trùng lặp trong cùng một món");
+                }
+                Topping topping = toppingMap.get(toppingId);
+                if (topping == null) {
+                    throw new NotFoundException("Không tìm thấy topping id: " + toppingId);
+                }
+                if (!topping.isActive()) {
+                    throw new ConflictException("Topping '" + topping.getName() + "' đang tạm ngưng bán");
+                }
+                OrderItemTopping orderItemTopping = new OrderItemTopping();
+                orderItemTopping.setTopping(topping);
+                orderItemTopping.setToppingNameSnapshot(topping.getName());
+                orderItemTopping.setUnitPriceSnapshot(topping.getPrice());
+                item.addTopping(orderItemTopping);
+                toppingUnitTotal = toppingUnitTotal.add(topping.getPrice());
+            }
+
+            item.setToppingUnitTotal(toppingUnitTotal);
+            BigDecimal lineTotal = baseUnitPrice.add(toppingUnitTotal)
+                .multiply(BigDecimal.valueOf(itemReq.quantity()));
+            item.setLineTotal(lineTotal);
 
             order.addItem(item);
             totalAmount = totalAmount.add(lineTotal);

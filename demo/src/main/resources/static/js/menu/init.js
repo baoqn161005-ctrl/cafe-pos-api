@@ -62,5 +62,6 @@ const user = requireAuth();
           document.getElementById('qrName').value = cfg.accountName || '';
         }
         loadData();
+        initSizesAndToppings();
       }
     }

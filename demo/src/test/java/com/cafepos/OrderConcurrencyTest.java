@@ -32,8 +32,10 @@ import com.cafepos.demo.dto.ShiftReportResponse;
 import com.cafepos.demo.entity.*;
 import com.cafepos.demo.repository.CategoryRepository;
 import com.cafepos.demo.repository.DrinkRepository;
+import com.cafepos.demo.repository.DrinkSizeRepository;
 import com.cafepos.demo.repository.OrderRepository;
 import com.cafepos.demo.repository.ShiftRepository;
+import com.cafepos.demo.repository.ToppingRepository;
 import com.cafepos.demo.repository.UserRepository;
 import com.cafepos.demo.service.OrderService;
 import com.cafepos.demo.service.ShiftService;
@@ -53,6 +55,8 @@ class OrderConcurrencyTest {
     @Autowired private OrderRepository orderRepository;
     @Autowired private ShiftRepository shiftRepository;
     @Autowired private DrinkRepository drinkRepository;
+    @Autowired private DrinkSizeRepository drinkSizeRepository;
+    @Autowired private ToppingRepository toppingRepository;
     @Autowired private CategoryRepository categoryRepository;
     @Autowired private UserRepository userRepository;
 
@@ -114,7 +118,7 @@ class OrderConcurrencyTest {
         List<Throwable> errors = Collections.synchronizedList(new ArrayList<>());
 
         CreateOrderRequest req = new CreateOrderRequest(
-            PaymentMethod.CASH, List.of(new OrderItemRequest(testDrinkId, 1, null)), null);
+            PaymentMethod.CASH, List.of(new OrderItemRequest(testDrinkId, 1, null, null, List.of())), null);
 
         for (int i = 0; i < threads; i++) {
             executor.submit(() -> {
@@ -145,7 +149,7 @@ class OrderConcurrencyTest {
     @Test
     void priceChangeMidShift_shouldKeepOldBillSnapshotAndSplitReportRows() {
         CreateOrderRequest req = new CreateOrderRequest(
-            PaymentMethod.CASH, List.of(new OrderItemRequest(testDrinkId, 2, null)), null);
+            PaymentMethod.CASH, List.of(new OrderItemRequest(testDrinkId, 2, null, null, List.of())), null);
         OrderResponse first = orderService.createOrder(testUserId, req, null);
 
         Drink drink = drinkRepository.findById(testDrinkId).orElseThrow();
@@ -153,7 +157,7 @@ class OrderConcurrencyTest {
         drinkRepository.save(drink);
 
         CreateOrderRequest req2 = new CreateOrderRequest(
-            PaymentMethod.TRANSFER, List.of(new OrderItemRequest(testDrinkId, 1, null)), null);
+            PaymentMethod.TRANSFER, List.of(new OrderItemRequest(testDrinkId, 1, null, null, List.of())), null);
         OrderResponse second = orderService.createOrder(testUserId, req2, null);
 
         assertEquals(0, new BigDecimal("50000").compareTo(first.totalAmount()));
@@ -165,5 +169,50 @@ class OrderConcurrencyTest {
         assertEquals(0, new BigDecimal("80000").compareTo(report.shift().totalRevenue()));
         assertEquals(3L, report.totalCups());
         assertEquals(2, report.drinkSummaries().size());
+    }
+
+    @Test
+    void sizeAndToppingPriceChangeMidShift_shouldKeepOldBillAndReconcileReportTotals() {
+        Drink drink = drinkRepository.findById(testDrinkId).orElseThrow();
+        DrinkSize sizeL = drinkSizeRepository.save(
+            new DrinkSize(drink, "L", new BigDecimal("35000"), 1, true));
+        Topping topping = toppingRepository.save(new Topping(
+            "Top_" + UUID.randomUUID().toString().substring(0, 6), new BigDecimal("5000"), true));
+
+        try {
+            OrderResponse first = orderService.createOrder(
+                testUserId,
+                new CreateOrderRequest(PaymentMethod.CASH, List.of(new OrderItemRequest(
+                    testDrinkId, 1, null, sizeL.getId(), List.of(topping.getId()))), null),
+                null
+            );
+
+            sizeL.setPrice(new BigDecimal("40000"));
+            drinkSizeRepository.save(sizeL);
+            topping.setPrice(new BigDecimal("8000"));
+            toppingRepository.save(topping);
+
+            OrderResponse second = orderService.createOrder(
+                testUserId,
+                new CreateOrderRequest(PaymentMethod.TRANSFER, List.of(new OrderItemRequest(
+                    testDrinkId, 1, null, sizeL.getId(), List.of(topping.getId()))), null),
+                null
+            );
+
+            assertEquals(0, new BigDecimal("40000").compareTo(first.totalAmount()));
+            assertEquals(0, new BigDecimal("48000").compareTo(second.totalAmount()));
+
+            ShiftReportResponse report = shiftService.closeShift(
+                testShiftId, testUserId, new CloseShiftRequest(new BigDecimal("40000"), "End"));
+            assertEquals(0, new BigDecimal("88000").compareTo(report.shift().totalRevenue()));
+            assertEquals(2L, report.totalCups());
+            assertEquals(2L, report.totalToppings());
+            assertEquals(2, report.drinkSummaries().size());
+            assertEquals(2, report.toppingSummaries().size());
+        } finally {
+            orderRepository.deleteAll(orderRepository.findByShiftId(testShiftId));
+            drinkSizeRepository.deleteById(sizeL.getId());
+            toppingRepository.deleteById(topping.getId());
+        }
     }
 }

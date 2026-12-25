@@ -16,6 +16,7 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, Long> {
     interface DrinkSalesProjection {
         Long getDrinkId();
         String getDrinkName();
+        String getSizeName();
         BigDecimal getUnitPrice();
         Long getQuantitySold();
         BigDecimal getTotalAmount();
@@ -24,18 +25,19 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, Long> {
     @Query("""
         SELECT oi.drink.id AS drinkId,
                oi.drinkNameSnapshot AS drinkName,
+               oi.sizeNameSnapshot AS sizeName,
                oi.unitPriceSnapshot AS unitPrice,
                SUM(oi.quantity) AS quantitySold,
                SUM(oi.lineTotal) AS totalAmount
         FROM OrderItem oi
         JOIN oi.order o
         WHERE o.shift.id = :shiftId
-          AND o.status = :paidStatus
-        GROUP BY oi.drink.id, oi.drinkNameSnapshot, oi.unitPriceSnapshot
-        ORDER BY SUM(oi.quantity) DESC, oi.drinkNameSnapshot ASC
+          AND o.status = :status
+        GROUP BY oi.drink.id, oi.drinkNameSnapshot, oi.sizeNameSnapshot, oi.unitPriceSnapshot
+        ORDER BY oi.drinkNameSnapshot ASC, oi.sizeNameSnapshot ASC, oi.unitPriceSnapshot ASC
     """)
     List<DrinkSalesProjection> summarizeDrinkSalesByShift(
         @Param("shiftId") Long shiftId,
-        @Param("paidStatus") OrderStatus paidStatus
+        @Param("status") OrderStatus status
     );
 }

@@ -2,27 +2,34 @@ package com.cafepos.demo.dto;
 
 // File: dto/OrderItemResponse.java
 import java.math.BigDecimal;
+import java.util.List;
 
 import com.cafepos.demo.entity.OrderItem;
 
 public record OrderItemResponse(
-    Long id,
     Long drinkId,
     String drinkName,
+    Long sizeId,
+    String sizeName,
     BigDecimal unitPrice,
+    BigDecimal toppingUnitTotal,
     int quantity,
     BigDecimal lineTotal,
-    String note
+    String note,
+    List<OrderItemToppingResponse> toppings
 ) {
-    public static OrderItemResponse from(OrderItem item) {
+    public static OrderItemResponse from(OrderItem oi) {
         return new OrderItemResponse(
-            item.getId(),
-            item.getDrink().getId(),
-            item.getDrinkNameSnapshot(),
-            item.getUnitPriceSnapshot(),
-            item.getQuantity(),
-            item.getLineTotal(),
-            item.getNote()
+            oi.getDrink().getId(),
+            oi.getDrinkNameSnapshot(),
+            oi.getSize() != null ? oi.getSize().getId() : null,
+            oi.getSizeNameSnapshot(),
+            oi.getUnitPriceSnapshot(),
+            oi.getToppingUnitTotal(),
+            oi.getQuantity(),
+            oi.getLineTotal(),
+            oi.getNote(),
+            oi.getToppings().stream().map(OrderItemToppingResponse::from).toList()
         );
     }
 }

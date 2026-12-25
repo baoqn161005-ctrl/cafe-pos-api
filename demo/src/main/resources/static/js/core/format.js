@@ -10,6 +10,11 @@ function shiftLabel(type) {
   return { MORNING: 'Ca sáng', AFTERNOON: 'Ca trưa', EVENING: 'Ca tối' }[type] || type || '';
 }
 
+function shiftDisplayLabel(type, sessionNumber) {
+  const label = shiftLabel(type);
+  return Number(sessionNumber) > 1 ? `${label} (Lần ${Number(sessionNumber)})` : label;
+}
+
 function paymentLabel(method) {
   return { CASH: 'Tiền mặt', TRANSFER: 'Chuyển khoản' }[method] || method || '';
 }

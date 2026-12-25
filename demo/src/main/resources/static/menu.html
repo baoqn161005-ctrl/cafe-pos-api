@@ -102,6 +102,32 @@
           </div>
         </section>
       </div>
+      <div class="grid-2" style="margin-top:16px">
+        <section class="card">
+          <h3 style="margin:0 0 10px">Size theo món (Drink Sizes)</h3>
+          <div class="field"><label for="sizeDrinkSelect">Chọn món cần cấu hình size</label><select id="sizeDrinkSelect"></select></div>
+          <form id="sizeForm" class="filters" style="margin-bottom:12px">
+            <input id="sizeId" type="hidden">
+            <div class="field" style="min-width:90px"><label>Tên size</label><input id="sizeName" required placeholder="M / L"></div>
+            <div class="field" style="min-width:110px"><label>Giá (VNĐ)</label><input id="sizePrice" type="number" min="1000" step="500" required></div>
+            <div class="field" style="min-width:75px"><label>Thứ tự</label><input id="sizeOrder" type="number" min="0" value="1"></div>
+            <button id="sizeSaveBtn" type="submit" class="btn btn-primary">Thêm</button>
+            <button id="sizeCancelBtn" type="button" class="btn btn-outline hidden" onclick="resetSizeForm()">Hủy</button>
+          </form>
+          <table><thead><tr><th>Size</th><th class="text-right">Giá</th><th>Thứ tự</th><th>Trạng thái</th><th></th></tr></thead><tbody id="sizeBody"></tbody></table>
+        </section>
+        <section class="card">
+          <h3 style="margin:0 0 10px">Topping</h3>
+          <form id="toppingForm" class="filters" style="margin-bottom:12px">
+            <input id="toppingId" type="hidden">
+            <div class="field"><label>Tên topping</label><input id="toppingName" required placeholder="VD: Trân châu đen"></div>
+            <div class="field" style="min-width:110px"><label>Giá (VNĐ)</label><input id="toppingPrice" type="number" min="0" step="500" required></div>
+            <button id="toppingSaveBtn" type="submit" class="btn btn-primary">Thêm</button>
+            <button id="toppingCancelBtn" type="button" class="btn btn-outline hidden" onclick="resetToppingForm()">Hủy</button>
+          </form>
+          <table><thead><tr><th>Topping</th><th class="text-right">Giá</th><th>Trạng thái</th><th></th></tr></thead><tbody id="toppingBody"></tbody></table>
+        </section>
+      </div>
     </div>
   </main>
 
@@ -113,6 +139,7 @@
   <script src="/js/menu/vietqr-settings.js"></script>
   <script src="/js/menu/categories.js"></script>
   <script src="/js/menu/drinks.js"></script>
+  <script src="/js/menu/sizes-toppings.js"></script>
   <script src="/js/menu/init.js"></script>
 </body>
 </html>

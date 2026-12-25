@@ -6,5 +6,7 @@ import java.util.List;
 public record ShiftReportResponse(
     ShiftResponse shift,
     long totalCups,
-    List<DrinkSalesSummary> drinkSummaries
+    List<DrinkSalesSummary> drinkSummaries,
+    long totalToppings,
+    List<ToppingSalesSummary> toppingSummaries
 ) {}

@@ -1,6 +1,8 @@
 package com.cafepos.demo.dto;
 
 // File: dto/OrderItemRequest.java
+import java.util.List;
+
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -15,5 +17,7 @@ public record OrderItemRequest(
     int quantity,
 
     @Size(max = 150)
-    String note
+    String note,
+    Long sizeId,
+    List<@NotNull Long> toppingIds
 ) {}

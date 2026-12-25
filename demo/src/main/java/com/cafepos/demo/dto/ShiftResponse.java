@@ -28,7 +28,8 @@ public record ShiftResponse(
     BigDecimal openingCash,
     BigDecimal expectedCash,
     BigDecimal actualCash,
-    BigDecimal cashDiff
+    BigDecimal cashDiff,
+    int sessionNumber
 ) {
     public static ShiftResponse from(Shift s) {
         return fromWithLiveTotals(
@@ -74,7 +75,8 @@ public record ShiftResponse(
             opening,
             expected,
             s.getActualCash(),
-            s.getCashDiff()
+            s.getCashDiff(),
+            s.getSessionNumber()
         );
     }
 

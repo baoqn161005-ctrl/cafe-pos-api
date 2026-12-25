@@ -9,11 +9,15 @@ import org.springframework.stereotype.Component;
 
 import com.cafepos.demo.entity.Category;
 import com.cafepos.demo.entity.Drink;
+import com.cafepos.demo.entity.DrinkSize;
 import com.cafepos.demo.entity.Role;
 import com.cafepos.demo.entity.ShiftType;
+import com.cafepos.demo.entity.Topping;
 import com.cafepos.demo.entity.User;
 import com.cafepos.demo.repository.CategoryRepository;
 import com.cafepos.demo.repository.DrinkRepository;
+import com.cafepos.demo.repository.DrinkSizeRepository;
+import com.cafepos.demo.repository.ToppingRepository;
 import com.cafepos.demo.repository.UserRepository;
 
 
@@ -23,15 +27,21 @@ public class DataSeeder implements CommandLineRunner {
     private final UserRepository userRepository;
     private final CategoryRepository categoryRepository;
     private final DrinkRepository drinkRepository;
+    private final DrinkSizeRepository drinkSizeRepository;
+    private final ToppingRepository toppingRepository;
     private final PasswordEncoder passwordEncoder;
     public DataSeeder(
             UserRepository userRepository,
             CategoryRepository categoryRepository,
             DrinkRepository drinkRepository,
+            DrinkSizeRepository drinkSizeRepository,
+            ToppingRepository toppingRepository,
             PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.categoryRepository = categoryRepository;
         this.drinkRepository = drinkRepository;
+        this.drinkSizeRepository = drinkSizeRepository;
+        this.toppingRepository = toppingRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -65,6 +75,33 @@ public class DataSeeder implements CommandLineRunner {
                 new Drink(traTraiCay, "Trà vải", BigDecimal.valueOf(32000), true),
                 new Drink(traTraiCay, "Trà dâu tằm", BigDecimal.valueOf(35000), false) // Đang tạm ẩn để test lọc
             ));
+        }
+
+        if (toppingRepository.count() == 0) {
+            toppingRepository.saveAll(List.of(
+                new Topping("Trân châu đen", new BigDecimal("5000"), true),
+                new Topping("Thạch dừa", new BigDecimal("5000"), true),
+                new Topping("Pudding trứng", new BigDecimal("7000"), true),
+                new Topping("Kem cheese", new BigDecimal("10000"), true)
+            ));
+        }
+
+        if (drinkSizeRepository.count() == 0) {
+            List<Drink> drinks = drinkRepository.findAllWithCategory();
+            drinks.stream()
+                .filter(drink -> drink.getName().equals("Trà sữa truyền thống"))
+                .findFirst()
+                .ifPresent(drink -> drinkSizeRepository.saveAll(List.of(
+                    new DrinkSize(drink, "M", new BigDecimal("30000"), 1, true),
+                    new DrinkSize(drink, "L", new BigDecimal("35000"), 2, true)
+                )));
+            drinks.stream()
+                .filter(drink -> drink.getName().equals("Trà sữa ô long"))
+                .findFirst()
+                .ifPresent(drink -> drinkSizeRepository.saveAll(List.of(
+                    new DrinkSize(drink, "M", new BigDecimal("32000"), 1, true),
+                    new DrinkSize(drink, "L", new BigDecimal("37000"), 2, true)
+                )));
         }
     }
 }

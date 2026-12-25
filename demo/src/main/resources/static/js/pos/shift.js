@@ -55,13 +55,13 @@ function updateCloseCashDiffUI() {
   const diff = actual - closeExpectedCash;
   row.className = 'diff-row ' + (diff === 0 ? 'diff-ok' : diff > 0 ? 'diff-warn' : 'diff-err');
   if (diff === 0) {
-    label.textContent = 'Kh?p k?t';
-    value.textContent = '0?';
+    label.textContent = 'Khớp tiền';
+    value.textContent = '0đ';
   } else if (diff > 0) {
-    label.textContent = 'Th?a ti?n';
+    label.textContent = 'Thừa tiền';
     value.textContent = '+' + formatVnd(diff);
   } else {
-    label.textContent = 'Thi?u ti?n';
+    label.textContent = 'Thiếu tiền';
     value.textContent = '-' + formatVnd(Math.abs(diff));
   }
 }
@@ -71,7 +71,7 @@ async function submitOpenShift() {
   const rawOpening = document.getElementById('openingCashInput').value.trim();
   const openingCash = rawOpening === '' ? 0 : Number(rawOpening);
   if (!Number.isFinite(openingCash) || openingCash < 0) {
-    showToast('Ti?n l? ??u ca kh?ng h?p l?', 'warn');
+    showToast('Tiền lũy kế ca không hợp lệ', 'warn');
     return;
   }
 
@@ -103,12 +103,12 @@ async function submitCloseShift() {
   if (!currentShift || isShiftSubmitting) return;
   const rawActual = document.getElementById('actualCashInput').value.trim();
   if (rawActual === '') {
-    showToast('Vui l?ng nh?p s? ti?n m?t th?c ??m trong k?t', 'warn');
+    showToast('Vui lòng nhập số tiền mặt thực tế trong két', 'warn');
     return;
   }
   const actualCash = Number(rawActual);
   if (!Number.isFinite(actualCash) || actualCash < 0) {
-    showToast('S? ti?n th?c ??m kh?ng h?p l?', 'warn');
+    showToast('Số tiền thực tế không hợp lệ', 'warn');
     return;
   }
 

@@ -24,7 +24,15 @@ public interface ShiftRepository extends JpaRepository<Shift, Long> {
     @Query("SELECT s FROM Shift s JOIN FETCH s.user WHERE s.id = :id")
     Optional<Shift> findByIdWithUser(@Param("id") Long id);
 
-    boolean existsByShiftDateAndShiftType(LocalDate shiftDate, ShiftType shiftType);
+    @Query("""
+        SELECT COALESCE(MAX(s.sessionNumber), 0)
+        FROM Shift s
+        WHERE s.shiftDate = :shiftDate AND s.shiftType = :shiftType
+    """)
+    int findMaxSessionNumber(
+        @Param("shiftDate") LocalDate shiftDate,
+        @Param("shiftType") ShiftType shiftType
+    );
 
     @Query("SELECT s FROM Shift s JOIN FETCH s.user ORDER BY s.shiftDate DESC, s.openedAt DESC")
     List<Shift> findAllWithUser();
